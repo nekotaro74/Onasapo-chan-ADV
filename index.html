@@ -9128,6 +9128,848 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             for (let i = 0; i < DEFAULT_COMFY_LORA_SLOTS; i++) slots.push({ name: '', strength: 1 });
             return slots;
         };
+        // ── 同梱する実績プリセット（A3）────────────────────────────
+        // voice-call-deploy/presets/*.json（Krea2 3件・Moss 1件）をアプリ内蔵のワークフロー形式へ変換したもの。
+        // 参照画像トークンは A2 の %ref1% / %ref2% へ置換済み。
+        // LoRA: 各プリセットの loras は空で、ワークフロー側にも %loraN% プレースホルダが無いため
+        // スロットへは割り当てず、ワークフロー JSON の LoRA ノードもそのまま（固定名）で同梱する。
+        const BUNDLED_PRESETS_VERSION = 1;
+        const BUNDLED_PRESETS_SETTING_KEY = 'bundledPresetsVersion';
+        const BUNDLED_ILLUSTRATION_PRESETS = [
+            {
+                "id": "wf-bundled-krea2-identity-anime",
+                "engine": "krea2",
+                "name": "Krea2 Identity Anime",
+                "params": {
+                    "steps": 8,
+                    "cfg": 1,
+                    "width": 1024,
+                    "height": 1536,
+                    "sampler": "euler",
+                    "scheduler": "simple",
+                    "negative": "worst quality, low quality, bad anatomy, extra fingers, missing fingers, fused fingers, mutated hands, deformed, blurry, watermark, text, photorealistic, realistic, 3d, cgi",
+                    "loras": []
+                },
+                "object": {
+                    "1": {
+                        "class_type": "UNETLoader",
+                        "inputs": {
+                            "unet_name": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
+                            "weight_dtype": "default"
+                        }
+                    },
+                    "2": {
+                        "class_type": "CLIPLoader",
+                        "inputs": {
+                            "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                            "type": "krea2",
+                            "device": "default"
+                        }
+                    },
+                    "3": {
+                        "class_type": "VAELoader",
+                        "inputs": {
+                            "vae_name": "qwen_image_vae.safetensors"
+                        }
+                    },
+                    "4": {
+                        "class_type": "LoraLoader",
+                        "inputs": {
+                            "model": [
+                                "1",
+                                0
+                            ],
+                            "clip": [
+                                "2",
+                                0
+                            ],
+                            "lora_name": "Krea2\\編集系\\krea2_identity_edit_v2.safetensors",
+                            "strength_model": 1,
+                            "strength_clip": 1
+                        }
+                    },
+                    "5": {
+                        "class_type": "LoadImage",
+                        "inputs": {
+                            "image": "%ref1%"
+                        }
+                    },
+                    "6": {
+                        "class_type": "VAEEncode",
+                        "inputs": {
+                            "pixels": [
+                                "5",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ]
+                        }
+                    },
+                    "7": {
+                        "class_type": "EmptyLatentImage",
+                        "inputs": {
+                            "width": "%width%",
+                            "height": "%height%",
+                            "batch_size": 1
+                        }
+                    },
+                    "8": {
+                        "class_type": "Krea2EditModelPatch",
+                        "inputs": {
+                            "model": [
+                                "4",
+                                0
+                            ],
+                            "source_latent": [
+                                "6",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ],
+                            "source_image": [
+                                "5",
+                                0
+                            ],
+                            "target_latent": [
+                                "7",
+                                0
+                            ],
+                            "ref_boost": 2,
+                            "ref_boost_a": 1,
+                            "fit_mode": "fit"
+                        }
+                    },
+                    "9": {
+                        "class_type": "Krea2EditGroundedEncode",
+                        "inputs": {
+                            "clip": [
+                                "4",
+                                1
+                            ],
+                            "image": [
+                                "5",
+                                0
+                            ],
+                            "prompt": "%prompt%",
+                            "grounding_px": 768,
+                            "system_prompt": ""
+                        }
+                    },
+                    "10": {
+                        "class_type": "Krea2EditGroundedEncode",
+                        "inputs": {
+                            "clip": [
+                                "4",
+                                1
+                            ],
+                            "image": [
+                                "5",
+                                0
+                            ],
+                            "prompt": "%negative_prompt%",
+                            "grounding_px": 768,
+                            "system_prompt": ""
+                        }
+                    },
+                    "11": {
+                        "class_type": "KSampler",
+                        "inputs": {
+                            "model": [
+                                "8",
+                                0
+                            ],
+                            "positive": [
+                                "9",
+                                0
+                            ],
+                            "negative": [
+                                "10",
+                                0
+                            ],
+                            "latent_image": [
+                                "7",
+                                0
+                            ],
+                            "seed": "%seed%",
+                            "steps": "%steps%",
+                            "cfg": "%cfg%",
+                            "sampler_name": "%sampler%",
+                            "scheduler": "%scheduler%",
+                            "denoise": 1
+                        }
+                    },
+                    "12": {
+                        "class_type": "VAEDecode",
+                        "inputs": {
+                            "samples": [
+                                "11",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ]
+                        }
+                    },
+                    "13": {
+                        "class_type": "SaveImage",
+                        "inputs": {
+                            "images": [
+                                "12",
+                                0
+                            ],
+                            "filename_prefix": "LINEApp/_gen"
+                        }
+                    }
+                }
+            },
+            {
+                "id": "wf-bundled-krea2-identity-real",
+                "engine": "krea2",
+                "name": "Krea2 Identity Real",
+                "params": {
+                    "steps": 8,
+                    "cfg": 1,
+                    "width": 1024,
+                    "height": 1536,
+                    "sampler": "euler",
+                    "scheduler": "simple",
+                    "negative": "worst quality, low quality, bad anatomy, extra fingers, missing fingers, fused fingers, mutated hands, deformed, blurry, watermark, text, anime, illustration, painting, doll-like skin, plastic skin",
+                    "loras": []
+                },
+                "object": {
+                    "1": {
+                        "class_type": "UNETLoader",
+                        "inputs": {
+                            "unet_name": "Krea2\\kroma-v0.3-txtfusion-edition-turbo-int8-convrot-simple.safetensors",
+                            "weight_dtype": "default"
+                        }
+                    },
+                    "2": {
+                        "class_type": "CLIPLoader",
+                        "inputs": {
+                            "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                            "type": "krea2",
+                            "device": "default"
+                        }
+                    },
+                    "3": {
+                        "class_type": "VAELoader",
+                        "inputs": {
+                            "vae_name": "qwen_image_vae.safetensors"
+                        }
+                    },
+                    "4": {
+                        "class_type": "LoraLoader",
+                        "inputs": {
+                            "model": [
+                                "1",
+                                0
+                            ],
+                            "clip": [
+                                "2",
+                                0
+                            ],
+                            "lora_name": "Krea2\\編集系\\krea2_identity_edit_v2.safetensors",
+                            "strength_model": 1,
+                            "strength_clip": 1
+                        }
+                    },
+                    "5": {
+                        "class_type": "LoadImage",
+                        "inputs": {
+                            "image": "%ref1%"
+                        }
+                    },
+                    "6": {
+                        "class_type": "VAEEncode",
+                        "inputs": {
+                            "pixels": [
+                                "5",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ]
+                        }
+                    },
+                    "7": {
+                        "class_type": "EmptyLatentImage",
+                        "inputs": {
+                            "width": "%width%",
+                            "height": "%height%",
+                            "batch_size": 1
+                        }
+                    },
+                    "8": {
+                        "class_type": "Krea2EditModelPatch",
+                        "inputs": {
+                            "model": [
+                                "4",
+                                0
+                            ],
+                            "source_latent": [
+                                "6",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ],
+                            "source_image": [
+                                "5",
+                                0
+                            ],
+                            "target_latent": [
+                                "7",
+                                0
+                            ],
+                            "ref_boost": 2,
+                            "ref_boost_a": 1,
+                            "fit_mode": "fit"
+                        }
+                    },
+                    "9": {
+                        "class_type": "Krea2EditGroundedEncode",
+                        "inputs": {
+                            "clip": [
+                                "4",
+                                1
+                            ],
+                            "image": [
+                                "5",
+                                0
+                            ],
+                            "prompt": "%prompt%",
+                            "grounding_px": 768,
+                            "system_prompt": ""
+                        }
+                    },
+                    "10": {
+                        "class_type": "Krea2EditGroundedEncode",
+                        "inputs": {
+                            "clip": [
+                                "4",
+                                1
+                            ],
+                            "image": [
+                                "5",
+                                0
+                            ],
+                            "prompt": "%negative_prompt%",
+                            "grounding_px": 768,
+                            "system_prompt": ""
+                        }
+                    },
+                    "11": {
+                        "class_type": "KSampler",
+                        "inputs": {
+                            "model": [
+                                "8",
+                                0
+                            ],
+                            "positive": [
+                                "9",
+                                0
+                            ],
+                            "negative": [
+                                "10",
+                                0
+                            ],
+                            "latent_image": [
+                                "7",
+                                0
+                            ],
+                            "seed": "%seed%",
+                            "steps": "%steps%",
+                            "cfg": "%cfg%",
+                            "sampler_name": "%sampler%",
+                            "scheduler": "%scheduler%",
+                            "denoise": 1
+                        }
+                    },
+                    "12": {
+                        "class_type": "VAEDecode",
+                        "inputs": {
+                            "samples": [
+                                "11",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ]
+                        }
+                    },
+                    "13": {
+                        "class_type": "SaveImage",
+                        "inputs": {
+                            "images": [
+                                "12",
+                                0
+                            ],
+                            "filename_prefix": "LINEApp/_gen"
+                        }
+                    }
+                }
+            },
+            {
+                "id": "wf-bundled-krea2-identity-2ref-anime",
+                "engine": "krea2",
+                "name": "Krea2 Identity 2ref Anime",
+                "params": {
+                    "steps": 8,
+                    "cfg": 1,
+                    "width": 1024,
+                    "height": 1536,
+                    "negative": "worst quality, low quality, bad anatomy, extra fingers, missing fingers, fused fingers, mutated hands, deformed, blurry, watermark, text, duplicate person, same face twice",
+                    "loras": []
+                },
+                "object": {
+                    "1": {
+                        "class_type": "UNETLoader",
+                        "inputs": {
+                            "unet_name": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
+                            "weight_dtype": "default"
+                        }
+                    },
+                    "2": {
+                        "class_type": "CLIPLoader",
+                        "inputs": {
+                            "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                            "type": "krea2",
+                            "device": "default"
+                        }
+                    },
+                    "3": {
+                        "class_type": "VAELoader",
+                        "inputs": {
+                            "vae_name": "qwen_image_vae.safetensors"
+                        }
+                    },
+                    "4": {
+                        "class_type": "LoraLoader",
+                        "inputs": {
+                            "model": [
+                                "1",
+                                0
+                            ],
+                            "clip": [
+                                "2",
+                                0
+                            ],
+                            "lora_name": "Krea2\\編集系\\krea2_identity_edit_v2.safetensors",
+                            "strength_model": 1,
+                            "strength_clip": 1
+                        }
+                    },
+                    "5": {
+                        "class_type": "LoadImage",
+                        "inputs": {
+                            "image": "%ref1%"
+                        }
+                    },
+                    "6": {
+                        "class_type": "VAEEncode",
+                        "inputs": {
+                            "pixels": [
+                                "5",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ]
+                        }
+                    },
+                    "7": {
+                        "class_type": "LoadImage",
+                        "inputs": {
+                            "image": "%ref2%"
+                        }
+                    },
+                    "8": {
+                        "class_type": "VAEEncode",
+                        "inputs": {
+                            "pixels": [
+                                "7",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ]
+                        }
+                    },
+                    "9": {
+                        "class_type": "EmptyLatentImage",
+                        "inputs": {
+                            "width": "%width%",
+                            "height": "%height%",
+                            "batch_size": 1
+                        }
+                    },
+                    "10": {
+                        "class_type": "Krea2EditModelPatch",
+                        "inputs": {
+                            "model": [
+                                "4",
+                                0
+                            ],
+                            "source_latent": [
+                                "6",
+                                0
+                            ],
+                            "source_latent_b": [
+                                "8",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ],
+                            "source_image": [
+                                "5",
+                                0
+                            ],
+                            "source_image_b": [
+                                "7",
+                                0
+                            ],
+                            "target_latent": [
+                                "9",
+                                0
+                            ],
+                            "ref_boost": 2.5,
+                            "ref_boost_a": 1,
+                            "fit_mode": "fit",
+                            "ref_position": "beside (right of target)",
+                            "ref_position_a": "aligned (trained)"
+                        }
+                    },
+                    "11": {
+                        "class_type": "Krea2EditGroundedEncode",
+                        "inputs": {
+                            "clip": [
+                                "4",
+                                1
+                            ],
+                            "image": [
+                                "5",
+                                0
+                            ],
+                            "image_b": [
+                                "7",
+                                0
+                            ],
+                            "prompt": "%prompt%",
+                            "grounding_px": 768,
+                            "system_prompt": ""
+                        }
+                    },
+                    "12": {
+                        "class_type": "Krea2EditGroundedEncode",
+                        "inputs": {
+                            "clip": [
+                                "4",
+                                1
+                            ],
+                            "image": [
+                                "5",
+                                0
+                            ],
+                            "image_b": [
+                                "7",
+                                0
+                            ],
+                            "prompt": "%negative_prompt%",
+                            "grounding_px": 768,
+                            "system_prompt": ""
+                        }
+                    },
+                    "13": {
+                        "class_type": "KSampler",
+                        "inputs": {
+                            "model": [
+                                "10",
+                                0
+                            ],
+                            "positive": [
+                                "11",
+                                0
+                            ],
+                            "negative": [
+                                "12",
+                                0
+                            ],
+                            "latent_image": [
+                                "9",
+                                0
+                            ],
+                            "seed": "%seed%",
+                            "steps": "%steps%",
+                            "cfg": "%cfg%",
+                            "sampler_name": "euler",
+                            "scheduler": "simple",
+                            "denoise": 1
+                        }
+                    },
+                    "14": {
+                        "class_type": "VAEDecode",
+                        "inputs": {
+                            "samples": [
+                                "13",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ]
+                        }
+                    },
+                    "15": {
+                        "class_type": "SaveImage",
+                        "inputs": {
+                            "images": [
+                                "14",
+                                0
+                            ],
+                            "filename_prefix": "LINEApp/_gen"
+                        }
+                    }
+                }
+            },
+            {
+                "id": "wf-bundled-moss-snapref-house",
+                "engine": "moss",
+                "name": "Moss SnapRef House",
+                "params": {
+                    "steps": 50,
+                    "cfg": 3,
+                    "width": 1024,
+                    "height": 1536,
+                    "sampler": "euler",
+                    "scheduler": "sgm_uniform",
+                    "negative": "worst quality, bad anatomy, watermark, photorealistic, realistic, 3d, cgi, gibberish text, small text, tiny letters, narration box, caption box, text box, signs, miniskirt, masculine hands",
+                    "loras": []
+                },
+                "object": {
+                    "1": {
+                        "class_type": "UNETLoader",
+                        "inputs": {
+                            "unet_name": "Moss Image\\CottonMoss_test_turbo.safetensors",
+                            "weight_dtype": "default"
+                        }
+                    },
+                    "2": {
+                        "class_type": "CLIPLoader",
+                        "inputs": {
+                            "clip_name": "Moss Image\\qwen3.5_9b_int8_convrot.safetensors",
+                            "type": "moss_image",
+                            "device": "default"
+                        }
+                    },
+                    "3": {
+                        "class_type": "VAELoader",
+                        "inputs": {
+                            "vae_name": "Moss Image\\flux2-vae_small.safetensors"
+                        }
+                    },
+                    "4": {
+                        "class_type": "CLIPTextEncode",
+                        "inputs": {
+                            "clip": [
+                                "2",
+                                0
+                            ],
+                            "text": "%prompt%"
+                        }
+                    },
+                    "5": {
+                        "class_type": "CLIPTextEncode",
+                        "inputs": {
+                            "clip": [
+                                "2",
+                                0
+                            ],
+                            "text": "%negative_prompt%"
+                        }
+                    },
+                    "7": {
+                        "class_type": "SkipLayerGuidanceDiTSimple",
+                        "inputs": {
+                            "model": [
+                                "1",
+                                0
+                            ],
+                            "double_layers": "",
+                            "single_layers": "32",
+                            "start_percent": 0,
+                            "end_percent": 1
+                        }
+                    },
+                    "8": {
+                        "class_type": "EmptyLatentImage",
+                        "inputs": {
+                            "width": "%width%",
+                            "height": "%height%",
+                            "batch_size": 1
+                        }
+                    },
+                    "9": {
+                        "class_type": "KSampler",
+                        "inputs": {
+                            "model": [
+                                "12",
+                                0
+                            ],
+                            "seed": "%seed%",
+                            "steps": "%steps%",
+                            "cfg": "%cfg%",
+                            "sampler_name": "%sampler%",
+                            "scheduler": "%scheduler%",
+                            "positive": [
+                                "4",
+                                0
+                            ],
+                            "negative": [
+                                "5",
+                                0
+                            ],
+                            "latent_image": [
+                                "8",
+                                0
+                            ],
+                            "denoise": 1
+                        }
+                    },
+                    "10": {
+                        "class_type": "VAEDecode",
+                        "inputs": {
+                            "samples": [
+                                "9",
+                                0
+                            ],
+                            "vae": [
+                                "14",
+                                0
+                            ]
+                        }
+                    },
+                    "11": {
+                        "class_type": "SaveImage",
+                        "inputs": {
+                            "images": [
+                                "10",
+                                0
+                            ],
+                            "filename_prefix": "LINEApp/_gen"
+                        }
+                    },
+                    "12": {
+                        "class_type": "SnapRefMoss",
+                        "inputs": {
+                            "model": [
+                                "7",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ],
+                            "adapter": "snapref_moss_v1_pre1.safetensors",
+                            "strength": 1,
+                            "fidelity": 0.25,
+                            "reference_1": "%ref1%",
+                            "reference_2": "%ref2%",
+                            "weight_1": 1,
+                            "weight_2": 1
+                        }
+                    },
+                    "14": {
+                        "class_type": "MOSSFETVAELoader",
+                        "inputs": {
+                            "vae_name": "Moss Image\\mossfet_v2.safetensors"
+                        }
+                    }
+                }
+            }
+        ];
+
+        // 同梱プリセット 1 件を、エンジン状態のワークフロー一覧へ追加する（既存の id は触らない）
+        const buildBundledPresetRecord = (def, name) => ({
+            id: def.id,
+            name: name || def.name,
+            json: JSON.stringify(def.object, null, 2),
+        });
+        const applyBundledPresetParams = (engineState, params) => {
+            const p = params && typeof params === 'object' ? params : {};
+            if (typeof p.negative === 'string') engineState.comfyNegativePrompt = p.negative;
+            const dimensionsChanged = Number.isFinite(Number(p.width)) || Number.isFinite(Number(p.height));
+            if (Number.isFinite(Number(p.width))) engineState.comfyWidth = Number(p.width);
+            if (Number.isFinite(Number(p.height))) engineState.comfyHeight = Number(p.height);
+            if (Number.isFinite(Number(p.steps))) engineState.comfySteps = Number(p.steps);
+            if (Number.isFinite(Number(p.cfg))) engineState.comfyCfg = Number(p.cfg);
+            if (typeof p.sampler === 'string' && p.sampler.trim()) engineState.comfySampler = p.sampler;
+            if (typeof p.scheduler === 'string' && p.scheduler.trim()) engineState.comfyScheduler = p.scheduler;
+            if (dimensionsChanged) {
+                const value = `${engineState.comfyWidth}x${engineState.comfyHeight}`;
+                engineState.comfyResolutionPreset = COMFY_RESOLUTION_PRESETS.some(item => item.value === value)
+                    ? value : 'custom';
+            }
+            // LoRA スロットはプリセットの loras とワークフローの %loraN% が揃って対応するときだけ
+            // 割り当てる。ここでは loras が空で %loraN% も無いため触らない。
+        };
+        const addBundledPresetsToEngine = (engineState, engineId) => {
+            if (!engineState || typeof engineState !== 'object') return false;
+            const defs = BUNDLED_ILLUSTRATION_PRESETS.filter(def => def.engine === engineId);
+            if (defs.length === 0) return false;
+            if (!Array.isArray(engineState.comfyWorkflows)) engineState.comfyWorkflows = [];
+            const existingIds = new Set(engineState.comfyWorkflows.map(workflow => workflow && workflow.id));
+            const existingNames = new Set(engineState.comfyWorkflows.map(workflow => workflow && workflow.name));
+            let added = false;
+            let firstAddedId = '';
+            defs.forEach(def => {
+                if (existingIds.has(def.id)) return;
+                let name = def.name;
+                let suffix = 2;
+                while (existingNames.has(name)) {
+                    name = `${def.name} (${suffix})`;
+                    suffix++;
+                }
+                existingIds.add(def.id);
+                existingNames.add(name);
+                engineState.comfyWorkflows.push(buildBundledPresetRecord(def, name));
+                added = true;
+                if (!firstAddedId) firstAddedId = def.id;
+            });
+            if (!added) return false;
+            // パラメータはそのエンジンの先頭プリセットに合わせる（Krea2 は Anime の値を代表にする）
+            applyBundledPresetParams(engineState, defs[0].params);
+            if (!engineState.comfyActiveWorkflowId || !existingIds.has(engineState.comfyActiveWorkflowId)) {
+                engineState.comfyActiveWorkflowId = firstAddedId || defs[0].id;
+            }
+            return true;
+        };
+        // 同梱プリセットのバージョン突き合わせ。保存済みバージョンが古いときだけ追加する
+        // （一度追加したら、利用者が削除しても再読み込みで復活させない）
+        const syncBundledPresetsWithVersion = (engines, savedVersion) => {
+            if (Number(savedVersion) === BUNDLED_PRESETS_VERSION) {
+                return { version: BUNDLED_PRESETS_VERSION, applied: false, changed: false };
+            }
+            let changed = false;
+            if (engines && typeof engines === 'object') {
+                ILLUSTRATION_ENGINE_IDS.forEach(id => {
+                    if (engines[id] && addBundledPresetsToEngine(engines[id], id)) changed = true;
+                });
+            }
+            return { version: BUNDLED_PRESETS_VERSION, applied: true, changed: changed };
+        };
         // ── 挿絵生成のエンジン別状態（A1）────────────────────────
         // 画像エンジン（anima / krea2 / moss）と動画エンジン（h3）をタブで分ける。
         // h3 は Phase B で実装するため、ここでは状態の枠だけを持つ。
@@ -9244,8 +10086,10 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
         const buildDefaultIllustrationEngines = () => {
             const engines = {};
             ILLUSTRATION_ENGINE_IDS.forEach(id => {
-                // 同梱の規定ワークフローは anima の初期ワークフローだけに置く
-                engines[id] = createIllustrationEngineState({ defaultWorkflows: id === DEFAULT_ILLUSTRATION_ENGINE });
+                // anima は同梱の規定ワークフロー、krea2 / moss は実績プリセットを初期ワークフローに持つ
+                const engine = createIllustrationEngineState({ defaultWorkflows: id === DEFAULT_ILLUSTRATION_ENGINE });
+                addBundledPresetsToEngine(engine, id);
+                engines[id] = engine;
             });
             return engines;
         };
@@ -10035,6 +10879,8 @@ geminiIncludeThoughts: false,
                 illustrationActiveEngine: DEFAULT_ILLUSTRATION_ENGINE,
                 illustrationSettingsTab: DEFAULT_ILLUSTRATION_ENGINE,
                 illustrationEngines: buildDefaultIllustrationEngines(),
+                // A3: 同梱プリセットを反映済みのバージョン（再読み込みでの重複追加を防ぐ）
+                bundledPresetsVersion: BUNDLED_PRESETS_VERSION,
                 // 参照画像（data URL、全エンジン共通）。ref1 = AIキャラクター、ref2 = ユーザー側
                 illustrationRefImages: { ref1: '', ref2: '' },
                 comfyBaseUrl: DEFAULT_COMFY_BASE_URL,
@@ -10838,8 +11684,20 @@ const dbUtils = {
                             const requestedSettingsTab = loadedSettings.illustrationSettingsTab || state.settings.illustrationSettingsTab;
                             state.settings.illustrationSettingsTab = ILLUSTRATION_ENGINE_IDS.includes(requestedSettingsTab)
                                 ? requestedSettingsTab : state.settings.illustrationActiveEngine;
-
-                            resolve(state.settings);
+                            // A3: 同梱プリセットは保存済みバージョンが古いときだけ追加する（ユーザーのワークフローは消さない）
+                            const savedBundledPresetsVersion = Object.prototype.hasOwnProperty.call(loadedSettings, BUNDLED_PRESETS_SETTING_KEY)
+                                ? loadedSettings[BUNDLED_PRESETS_SETTING_KEY] : 0;
+                            const bundledSync = syncBundledPresetsWithVersion(state.settings.illustrationEngines, savedBundledPresetsVersion);
+                            state.settings[BUNDLED_PRESETS_SETTING_KEY] = bundledSync.version;
+                            if (bundledSync.applied) {
+                                const writes = [this.saveSetting(BUNDLED_PRESETS_SETTING_KEY, bundledSync.version)];
+                                if (bundledSync.changed) {
+                                    writes.push(this.saveSetting('illustrationEngines', state.settings.illustrationEngines));
+                                }
+                                Promise.all(writes).catch(() => { }).then(() => resolve(state.settings));
+                            } else {
+                                resolve(state.settings);
+                            }
                         };
                         request.onerror = (event) => reject(`設定読み込みエラー: ${event.target.error}`);
                     } catch (error) {

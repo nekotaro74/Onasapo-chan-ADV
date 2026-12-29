@@ -62,10 +62,12 @@ check('エンジンは4種（anima/krea2/moss/h3）',
     Object.keys(fresh).sort(), ['anima', 'h3', 'krea2', 'moss']);
 check('anima は同梱ワークフロー2件', fresh.anima.comfyWorkflows.length, 2);
 check('anima の使用中ワークフローは同梱①', fresh.anima.comfyActiveWorkflowId, engineApi.ANIMA_WORKFLOW_TURBO_ID);
-['krea2', 'moss', 'h3'].forEach(id => {
-    check(id + ' のワークフローは空', fresh[id].comfyWorkflows, []);
-    check(id + ' の使用中ワークフローは空', fresh[id].comfyActiveWorkflowId, '');
-});
+check('krea2 は A3 の同梱プリセット3件', fresh.krea2.comfyWorkflows.map(workflow => workflow.name),
+    ['Krea2 Identity Anime', 'Krea2 Identity Real', 'Krea2 Identity 2ref Anime']);
+check('moss は A3 の同梱プリセット1件', fresh.moss.comfyWorkflows.map(workflow => workflow.name),
+    ['Moss SnapRef House']);
+check('h3 のワークフローは空', fresh.h3.comfyWorkflows, []);
+check('h3 の使用中ワークフローは空', fresh.h3.comfyActiveWorkflowId, '');
 check('LoRA スロットは4個', fresh.anima.comfyLoras.length, 4);
 checkTrue('共有設定はエンジン状態に含めない',
     !('comfyBaseUrl' in fresh.anima)
