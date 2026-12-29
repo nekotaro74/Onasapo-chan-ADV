@@ -1,4 +1,4 @@
-// A3: 同梱実績プリセット（Krea2 x3 / Moss x1）の追加・重複防止・ユーザーワークフロー保護の検証。
+// A3 / A3b: 同梱実績プリセット（Krea2 x3 / Moss x1 / Anima x1）の追加・重複防止・ユーザーワークフロー保護の検証。
 // index.html から純粋な定数・関数と illustrationUtils を抜き出して実行する。
 // 実行: node tools/preset-selftest.js
 'use strict';
@@ -63,19 +63,20 @@ const illustrationUtils = eval(extractObject(html, 'const illustrationUtils = {'
 const findPreset = (engine, id) => engineApi.BUNDLED_ILLUSTRATION_PRESETS.find(def => def.engine === engine && def.id === id);
 
 // ── 同梱プリセット定義そのもの ───────────────────────────────
-check('同梱プリセットは Krea2 3件・Moss 1件',
+check('同梱プリセットは Krea2 3件・Moss 1件・Anima 1件',
     engineApi.BUNDLED_ILLUSTRATION_PRESETS.map(def => [def.engine, def.name]),
     [
         ['krea2', 'Krea2 Identity Anime'],
         ['krea2', 'Krea2 Identity Real'],
         ['krea2', 'Krea2 Identity 2ref Anime'],
         ['moss', 'Moss SnapRef House'],
+        ['anima', 'Anima SnapRef ArtistMix Asym (同梱・実績)'],
     ]);
 check('同梱プリセットの id は重複しない',
     new Set(engineApi.BUNDLED_ILLUSTRATION_PRESETS.map(def => def.id)).size,
     engineApi.BUNDLED_ILLUSTRATION_PRESETS.length);
-check('同梱プリセットに anima は含まれない（SnapRef は UI 形式のため見送り）',
-    engineApi.BUNDLED_ILLUSTRATION_PRESETS.filter(def => def.engine === 'anima').length, 0);
+check('同梱プリセットに anima が1件含まれる',
+    engineApi.BUNDLED_ILLUSTRATION_PRESETS.filter(def => def.engine === 'anima').length, 1);
 check('バージョン記号の設定キー名', engineApi.BUNDLED_PRESETS_SETTING_KEY, 'bundledPresetsVersion');
 checkTrue('バージョンは正の数', Number.isFinite(engineApi.BUNDLED_PRESETS_VERSION) && engineApi.BUNDLED_PRESETS_VERSION > 0);
 
@@ -94,6 +95,7 @@ const animeDef = findPreset('krea2', 'wf-bundled-krea2-identity-anime');
 const realDef = findPreset('krea2', 'wf-bundled-krea2-identity-real');
 const twoRefDef = findPreset('krea2', 'wf-bundled-krea2-identity-2ref-anime');
 const mossDef = findPreset('moss', 'wf-bundled-moss-snapref-house');
+const animaDef = findPreset('anima', 'wf-bundled-anima-snapref-artist-asym');
 
 engineApi.BUNDLED_ILLUSTRATION_PRESETS.forEach(def => {
     const text = JSON.stringify(def.object);
@@ -111,6 +113,38 @@ check('Krea2 2ref の LoadImage(5) は %ref1%', twoRefDef.object['5'].inputs.ima
 check('Krea2 2ref の LoadImage(7) は %ref2%', twoRefDef.object['7'].inputs.image, '%ref2%');
 check('Moss SnapRef の reference_1 は %ref1%', mossDef.object['12'].inputs.reference_1, '%ref1%');
 check('Moss SnapRef の reference_2 は %ref2%', mossDef.object['12'].inputs.reference_2, '%ref2%');
+check('Anima SnapRef の reference は %ref1%', animaDef.object['8'].inputs.reference, '%ref1%');
+check('Anima SnapRef の reference_2 は %ref2%', animaDef.object['8'].inputs.reference_2, '%ref2%');
+check('Anima SnapRef の UNETLoader は %model%', animaDef.object['1'].inputs.unet_name, '%model%');
+checkTrue('Anima SnapRef に %checkpoint% は残らない',
+    !JSON.stringify(animaDef.object).includes('%checkpoint%'));
+check('Anima SnapRef の検証済みパラメータ',
+    {
+        checkpoint: animaDef.params.checkpoint, steps: animaDef.params.steps, cfg: animaDef.params.cfg,
+        sampler: animaDef.params.sampler, scheduler: animaDef.params.scheduler,
+        width: animaDef.params.width, height: animaDef.params.height,
+        negative: animaDef.params.negative,
+    },
+    {
+        checkpoint: 'Anima\\A21_絵師タグ対応学習_Fn-Mix-Anima-V4.1.safetensors',
+        steps: 20, cfg: 4.5, sampler: 'er_sde', scheduler: 'simple',
+        width: 832, height: 1216,
+        negative: 'worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, bad anatomy, bad hands, extra arms, extra fingers, missing fingers, watermark, signature, text',
+    });
+check('Anima SnapRef の SnapRefSimple 設定は固定値のまま',
+    {
+        mode: animaDef.object['8'].inputs.mode,
+        strength: animaDef.object['8'].inputs.strength,
+        fidelity: animaDef.object['8'].inputs.fidelity,
+        two_characters: animaDef.object['8'].inputs.two_characters,
+        strength_2: animaDef.object['8'].inputs.strength_2,
+        adapter: animaDef.object['8'].inputs.adapter,
+    },
+    {
+        mode: 'Character & Style', strength: 0.75, fidelity: 0.5,
+        two_characters: true, strength_2: 1,
+        adapter: 'Anima\\制御系\\snapref_v3.safetensors',
+    });
 
 check('Krea2 Anime の参照トークンは ref1 のみ',
     illustrationUtils.referencedReferenceTokens(presetJsonText('krea2', 'wf-bundled-krea2-identity-anime')), ['ref1']);
@@ -118,6 +152,8 @@ check('Krea2 2ref の参照トークンは ref1/ref2',
     illustrationUtils.referencedReferenceTokens(presetJsonText('krea2', 'wf-bundled-krea2-identity-2ref-anime')), ['ref1', 'ref2']);
 check('Moss の参照トークンは ref1/ref2',
     illustrationUtils.referencedReferenceTokens(presetJsonText('moss', 'wf-bundled-moss-snapref-house')), ['ref1', 'ref2']);
+check('Anima の参照トークンは ref1/ref2',
+    illustrationUtils.referencedReferenceTokens(presetJsonText('anima', 'wf-bundled-anima-snapref-artist-asym')), ['ref1', 'ref2']);
 checkTrue('旧トークン %ref_image% は組み込みトークンに無い',
     !illustrationUtils.builtinTokens().includes('ref_image') && !illustrationUtils.builtinTokens().includes('ref_image_2'));
 
@@ -125,6 +161,7 @@ checkTrue('旧トークン %ref_image% は組み込みトークンに無い',
 const PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 state.settings = {
     illustrationRefImages: { ref1: PNG_DATA_URL, ref2: PNG_DATA_URL },
+    comfyModel: animaDef.params.checkpoint,
     comfyNegativePrompt: '', comfyWidth: 1024, comfyHeight: 1536,
     comfySteps: 8, comfyCfg: 1, comfySampler: 'euler', comfyScheduler: 'simple',
     comfySeed: 1, comfyDenoise: 1, comfyClipSkip: 1, comfyCustomPlaceholders: [],
@@ -143,8 +180,12 @@ check('新規 krea2 のワークフローは3件',
     ['Krea2 Identity Anime', 'Krea2 Identity Real', 'Krea2 Identity 2ref Anime']);
 check('新規 moss のワークフローは1件',
     fresh.moss.comfyWorkflows.map(workflow => workflow.name), ['Moss SnapRef House']);
-check('新規 anima は従来の2件のまま',
-    fresh.anima.comfyWorkflows.length, 2);
+check('新規 anima はデフォルト2件 + 同梱1件の3件',
+    fresh.anima.comfyWorkflows.map(workflow => workflow.name),
+    ['Anima用デフォルト① +Turbo LoRA組込済', 'Anima用デフォルト② LoRA x 4',
+        'Anima SnapRef ArtistMix Asym (同梱・実績)']);
+check('新規 anima の使用中は同梱①のまま',
+    fresh.anima.comfyActiveWorkflowId, 'wf-anima-turbo');
 check('新規 h3 は空のまま', fresh.h3.comfyWorkflows, []);
 check('新規 krea2 の使用中は先頭の同梱プリセット',
     fresh.krea2.comfyActiveWorkflowId, 'wf-bundled-krea2-identity-anime');
@@ -176,15 +217,21 @@ check('新規 moss のパラメータは Moss プリセット由来',
         sampler: 'euler', scheduler: 'sgm_uniform', preset: '1024x1536',
         negative: mossDef.params.negative,
     });
-check('新規 anima のパラメータは変わらない（プリセット適用なし）',
+check('新規 anima のパラメータは Anima SnapRef プリセット由来（checkpoint は model へ）',
     {
-        height: fresh.anima.comfyHeight,
+        model: fresh.anima.comfyModel,
+        width: fresh.anima.comfyWidth, height: fresh.anima.comfyHeight,
+        steps: fresh.anima.comfySteps, cfg: fresh.anima.comfyCfg,
+        sampler: fresh.anima.comfySampler, scheduler: fresh.anima.comfyScheduler,
+        preset: fresh.anima.comfyResolutionPreset,
         negative: fresh.anima.comfyNegativePrompt,
         loras: fresh.anima.comfyLoras,
     },
     {
-        height: 1024,
-        negative: engineApi.DEFAULT_ILLUSTRATION_NEGATIVE_PROMPT,
+        model: animaDef.params.checkpoint,
+        width: 832, height: 1216, steps: 20, cfg: 4.5,
+        sampler: 'er_sde', scheduler: 'simple', preset: 'custom',
+        negative: animaDef.params.negative,
         loras: engineApi.buildDefaultComfyLoraSlots(),
     });
 check('2ref は sampler/scheduler がワークフロー側に固定値で残る（プリセットに項目なし）',
@@ -266,15 +313,22 @@ check('バージョンが現行へ上がる', firstSync.version, engineApi.BUNDL
 
 check('krea2 はユーザー1件 + 同梱3件', existing.krea2.comfyWorkflows.length, 4);
 check('moss はユーザー1件 + 同梱1件', existing.moss.comfyWorkflows.length, 2);
-check('anima はユーザーの1件のみ（同梱プリセット追加なし）', existing.anima.comfyWorkflows.length, 1);
+check('anima はユーザー1件 + 同梱1件', existing.anima.comfyWorkflows.length, 2);
+check('anima 同梱は Anima SnapRef（同梱・実績）',
+    [existing.anima.comfyWorkflows[1].id, existing.anima.comfyWorkflows[1].name],
+    ['wf-bundled-anima-snapref-artist-asym', 'Anima SnapRef ArtistMix Asym (同梱・実績)']);
 check('h3 は空のまま', existing.h3.comfyWorkflows, []);
 check('ユーザーワークフローは先頭で無変更', existing.krea2.comfyWorkflows[0], userWorkflow);
-check('anima のユーザー値は無変更',
-    [existing.anima.comfySteps, existing.anima.comfyNegativePrompt, existing.anima.comfyWorkflows[0]],
-    [42, 'anima user negative', userWorkflow]);
+check('anima のユーザーワークフローは先頭で無変更', existing.anima.comfyWorkflows[0], userWorkflow);
+check('anima にパラメータは適用される（checkpoint は model へ）',
+    [existing.anima.comfyModel, existing.anima.comfySteps, existing.anima.comfyCfg,
+        existing.anima.comfyWidth, existing.anima.comfyHeight,
+        existing.anima.comfySampler, existing.anima.comfyScheduler,
+        existing.anima.comfyNegativePrompt],
+    [animaDef.params.checkpoint, 20, 4.5, 832, 1216, 'er_sde', 'simple', animaDef.params.negative]);
 check('ユーザーが使用中ならアクティブを奪わない',
-    [existing.krea2.comfyActiveWorkflowId, existing.moss.comfyActiveWorkflowId],
-    ['wf-user-krea', 'wf-user-krea']);
+    [existing.krea2.comfyActiveWorkflowId, existing.moss.comfyActiveWorkflowId, existing.anima.comfyActiveWorkflowId],
+    ['wf-user-krea', 'wf-user-krea', 'wf-user-krea']);
 check('既存 krea2 にパラメータは適用される',
     [existing.krea2.comfySteps, existing.krea2.comfyCfg, existing.krea2.comfyWidth, existing.krea2.comfyHeight,
         existing.krea2.comfyNegativePrompt],
@@ -342,8 +396,67 @@ check('空 krea2 のアクティブは先頭同梱',
     emptyEngines.krea2.comfyActiveWorkflowId, 'wf-bundled-krea2-identity-anime');
 check('空 moss のアクティブは同梱',
     emptyEngines.moss.comfyActiveWorkflowId, 'wf-bundled-moss-snapref-house');
-check('空 anima は空のまま（プリセット追加は別途 A1 の自己修復に委ねる）',
-    [emptyEngines.anima.comfyWorkflows.length, emptyEngines.anima.comfyActiveWorkflowId], [0, '']);
+check('空 anima のアクティブは先頭同梱 Anima SnapRef',
+    [emptyEngines.anima.comfyWorkflows.map(workflow => workflow.name), emptyEngines.anima.comfyActiveWorkflowId],
+    [['Anima SnapRef ArtistMix Asym (同梱・実績)'], 'wf-bundled-anima-snapref-artist-asym']);
+
+// ── 旧バージョンマーカー(1)の既存インストールは Anima 1件だけを一度追加 ──
+const oldInstall = {
+    anima: engineApi.createIllustrationEngineState({
+        source: {
+            comfyWorkflows: [userWorkflow],
+            comfyActiveWorkflowId: 'wf-user-krea',
+            comfyModel: 'old-anima.safetensors',
+            comfySteps: 12,
+            comfyNegativePrompt: 'old anima negative',
+        },
+        defaultWorkflows: false,
+    }),
+    krea2: engineApi.createIllustrationEngineState({
+        source: {
+            comfyWorkflows: [
+                userWorkflow,
+                { id: 'wf-bundled-krea2-identity-anime', name: 'Krea2 Identity Anime', json: userJson },
+                { id: 'wf-bundled-krea2-identity-real', name: 'Krea2 Identity Real', json: userJson },
+                { id: 'wf-bundled-krea2-identity-2ref-anime', name: 'Krea2 Identity 2ref Anime', json: userJson },
+            ],
+            comfyActiveWorkflowId: 'wf-bundled-krea2-identity-anime',
+        },
+        defaultWorkflows: false,
+    }),
+    moss: engineApi.createIllustrationEngineState({
+        source: {
+            comfyWorkflows: [
+                userWorkflow,
+                { id: 'wf-bundled-moss-snapref-house', name: 'Moss SnapRef House', json: userJson },
+            ],
+            comfyActiveWorkflowId: 'wf-bundled-moss-snapref-house',
+        },
+        defaultWorkflows: false,
+    }),
+    h3: engineApi.createIllustrationEngineState({
+        source: { comfyWorkflows: [], comfyActiveWorkflowId: '' },
+        defaultWorkflows: false,
+    }),
+};
+const oldMarkerSync = engineApi.syncBundledPresetsWithVersion(oldInstall, 1);
+check('旧マーカー(1)から適用される', [oldMarkerSync.applied, oldMarkerSync.changed], [true, true]);
+check('旧マーカー(1)でも Anima 同梱は1件だけ追加',
+    [oldInstall.anima.comfyWorkflows.length, oldInstall.anima.comfyWorkflows[1].id],
+    [2, 'wf-bundled-anima-snapref-artist-asym']);
+check('旧マーカー(1)で既存 Krea2/Moss 同梱は重複追加しない',
+    [oldInstall.krea2.comfyWorkflows.length, oldInstall.moss.comfyWorkflows.length], [4, 2]);
+check('旧マーカー(1)でもユーザーワークフローは無変更',
+    [oldInstall.anima.comfyWorkflows[0], oldInstall.krea2.comfyWorkflows[0].json],
+    [userWorkflow, userJson]);
+check('旧マーカー(1)でも Anima の値はプリセット由来へ',
+    [oldInstall.anima.comfyModel, oldInstall.anima.comfySteps, oldInstall.anima.comfyNegativePrompt],
+    [animaDef.params.checkpoint, 20, animaDef.params.negative]);
+const afterOldMarker = JSON.stringify(oldInstall);
+const oldMarkerSecond = engineApi.syncBundledPresetsWithVersion(oldInstall, oldMarkerSync.version);
+check('Anima 同梱は現行マーカーで復活・重複しない',
+    [oldMarkerSecond.applied, oldMarkerSecond.changed, JSON.stringify(oldInstall)],
+    [false, false, afterOldMarker]);
 
 // ── UI 保存経路: 既定設定にバージョンマーカーがある ──────────
 checkTrue('既定設定に bundledPresetsVersion がある',

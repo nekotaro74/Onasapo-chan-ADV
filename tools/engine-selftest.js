@@ -60,7 +60,9 @@ return {
 const fresh = engineApi.buildDefaultIllustrationEngines();
 check('エンジンは4種（anima/krea2/moss/h3）',
     Object.keys(fresh).sort(), ['anima', 'h3', 'krea2', 'moss']);
-check('anima は同梱ワークフロー2件', fresh.anima.comfyWorkflows.length, 2);
+check('anima は同梱ワークフロー3件', fresh.anima.comfyWorkflows.length, 3);
+check('anima の3件目は Anima SnapRef 同梱プリセット',
+    fresh.anima.comfyWorkflows[2].name, 'Anima SnapRef ArtistMix Asym (同梱・実績)');
 check('anima の使用中ワークフローは同梱①', fresh.anima.comfyActiveWorkflowId, engineApi.ANIMA_WORKFLOW_TURBO_ID);
 check('krea2 は A3 の同梱プリセット3件', fresh.krea2.comfyWorkflows.map(workflow => workflow.name),
     ['Krea2 Identity Anime', 'Krea2 Identity Real', 'Krea2 Identity 2ref Anime']);

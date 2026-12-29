@@ -9128,12 +9128,13 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             for (let i = 0; i < DEFAULT_COMFY_LORA_SLOTS; i++) slots.push({ name: '', strength: 1 });
             return slots;
         };
-        // ── 同梱する実績プリセット（A3）────────────────────────────
-        // voice-call-deploy/presets/*.json（Krea2 3件・Moss 1件）をアプリ内蔵のワークフロー形式へ変換したもの。
-        // 参照画像トークンは A2 の %ref1% / %ref2% へ置換済み。
+        // ── 同梱する実績プリセット（A3 / A3b）────────────────────────
+        // voice-call-deploy/presets/*.json（Krea2 3件・Moss 1件）と
+        // anima_artist_asym_preset.json（Anima SnapRef ArtistMix Asym）をアプリ内蔵のワークフロー形式へ変換したもの。
+        // 参照画像トークンは A2 の %ref1% / %ref2% へ、%checkpoint% は %model% へ置換済み。
         // LoRA: 各プリセットの loras は空で、ワークフロー側にも %loraN% プレースホルダが無いため
         // スロットへは割り当てず、ワークフロー JSON の LoRA ノードもそのまま（固定名）で同梱する。
-        const BUNDLED_PRESETS_VERSION = 1;
+        const BUNDLED_PRESETS_VERSION = 2;
         const BUNDLED_PRESETS_SETTING_KEY = 'bundledPresetsVersion';
         const BUNDLED_ILLUSTRATION_PRESETS = [
             {
@@ -9898,6 +9899,148 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         }
                     }
                 }
+            },
+            {
+                "id": "wf-bundled-anima-snapref-artist-asym",
+                "engine": "anima",
+                "name": "Anima SnapRef ArtistMix Asym (同梱・実績)",
+                "params": {
+                    "checkpoint": "Anima\\A21_絵師タグ対応学習_Fn-Mix-Anima-V4.1.safetensors",
+                    "steps": 20,
+                    "cfg": 4.5,
+                    "sampler": "er_sde",
+                    "scheduler": "simple",
+                    "width": 832,
+                    "height": 1216,
+                    "negative": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, bad anatomy, bad hands, extra arms, extra fingers, missing fingers, watermark, signature, text",
+                    "loras": []
+                },
+                "object": {
+                    "1": {
+                        "class_type": "UNETLoader",
+                        "inputs": {
+                            "unet_name": "%model%",
+                            "weight_dtype": "default"
+                        }
+                    },
+                    "2": {
+                        "class_type": "CLIPLoader",
+                        "inputs": {
+                            "clip_name": "Anima\\qwen_3_06b_base.safetensors",
+                            "type": "stable_diffusion",
+                            "device": "default"
+                        }
+                    },
+                    "3": {
+                        "class_type": "VAELoader",
+                        "inputs": {
+                            "vae_name": "qwen_image_vae.safetensors"
+                        }
+                    },
+                    "5": {
+                        "class_type": "CLIPTextEncode",
+                        "inputs": {
+                            "text": "%prompt%",
+                            "clip": [
+                                "2",
+                                0
+                            ]
+                        }
+                    },
+                    "6": {
+                        "class_type": "CLIPTextEncode",
+                        "inputs": {
+                            "text": "%negative_prompt%",
+                            "clip": [
+                                "2",
+                                0
+                            ]
+                        }
+                    },
+                    "7": {
+                        "class_type": "EmptyLatentImage",
+                        "inputs": {
+                            "width": "%width%",
+                            "height": "%height%",
+                            "batch_size": 1
+                        }
+                    },
+                    "8": {
+                        "class_type": "SnapRefSimple",
+                        "inputs": {
+                            "model": [
+                                "1",
+                                0
+                            ],
+                            "clip": [
+                                "2",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ],
+                            "adapter": "Anima\\制御系\\snapref_v3.safetensors",
+                            "reference": "%ref1%",
+                            "reference_2": "%ref2%",
+                            "mode": "Character & Style",
+                            "strength": 0.75,
+                            "fidelity": 0.5,
+                            "two_characters": true,
+                            "strength_2": 1
+                        }
+                    },
+                    "9": {
+                        "class_type": "KSampler",
+                        "inputs": {
+                            "model": [
+                                "8",
+                                0
+                            ],
+                            "positive": [
+                                "5",
+                                0
+                            ],
+                            "negative": [
+                                "6",
+                                0
+                            ],
+                            "latent_image": [
+                                "7",
+                                0
+                            ],
+                            "seed": "%seed%",
+                            "steps": "%steps%",
+                            "cfg": "%cfg%",
+                            "sampler_name": "%sampler%",
+                            "scheduler": "%scheduler%",
+                            "denoise": 1
+                        }
+                    },
+                    "10": {
+                        "class_type": "VAEDecode",
+                        "inputs": {
+                            "samples": [
+                                "9",
+                                0
+                            ],
+                            "vae": [
+                                "3",
+                                0
+                            ]
+                        }
+                    },
+                    "11": {
+                        "class_type": "SaveImage",
+                        "inputs": {
+                            "filename_prefix": "LINEApp/_gen",
+                            "images": [
+                                "10",
+                                0
+                            ]
+                        }
+                    }
+                }
             }
         ];
 
@@ -9909,6 +10052,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
         });
         const applyBundledPresetParams = (engineState, params) => {
             const p = params && typeof params === 'object' ? params : {};
+            if (typeof p.checkpoint === 'string' && p.checkpoint.trim()) engineState.comfyModel = p.checkpoint;
             if (typeof p.negative === 'string') engineState.comfyNegativePrompt = p.negative;
             const dimensionsChanged = Number.isFinite(Number(p.width)) || Number.isFinite(Number(p.height));
             if (Number.isFinite(Number(p.width))) engineState.comfyWidth = Number(p.width);
