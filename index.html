@@ -8212,6 +8212,40 @@ font-size: 1.142em !important;
                         <button id="comfy-connection-test-btn" class="settings-action-button" style="font-size: 12px;">接続確認＆モデル一覧取得</button>
                         <span id="comfy-connection-status" style="font-size: 12px; margin-left: 8px; color: var(--text-secondary);"></span>
 
+                        <div id="illustration-ref-images" style="margin-top: 14px; padding: 10px; border: 1px solid var(--border-tertiary); border-radius: 5px;">
+                            <div style="font-size: 13px; font-weight: bold; color: var(--text-secondary);">参照画像（%ref1% / %ref2%）</div>
+                            <p style="font-size: 11px; color: var(--text-secondary); margin: 4px 0 8px 0;">
+                                ※ 生成時に使用中ワークフローが参照しているスロットだけ ComfyUI の <code>/upload/image</code> へアップロードし、返ったファイル名を <code>%ref1%</code> / <code>%ref2%</code> へ差し込みます。<br>
+                                ※ <code>%ref1%</code> は AI キャラクター、<code>%ref2%</code> はユーザー側の参照画像です（全エンジン共通）。
+                            </p>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                <div style="flex: 1 1 220px; padding: 8px; border: 1px solid var(--border-secondary); border-radius: 5px;">
+                                    <div style="font-size: 12px; font-weight: bold; margin-bottom: 6px;">%ref1% AIキャラクター</div>
+                                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                                        <img id="illustration-ref1-thumbnail" class="hidden" alt="参照画像 ref1 のプレビュー"
+                                            style="width: 72px; height: 72px; object-fit: contain; border: 1px solid var(--border-secondary); border-radius: 4px; background: var(--bg-tertiary);">
+                                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                            <input type="file" id="illustration-ref1-input" accept="image/*" style="display: none;">
+                                            <button type="button" id="illustration-ref1-upload-btn" class="settings-action-button" style="font-size: 12px;">画像を選択</button>
+                                            <button type="button" id="illustration-ref1-clear-btn" class="settings-action-button hidden" style="font-size: 12px;">クリア</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div style="flex: 1 1 220px; padding: 8px; border: 1px solid var(--border-secondary); border-radius: 5px;">
+                                    <div style="font-size: 12px; font-weight: bold; margin-bottom: 6px;">%ref2% ユーザー</div>
+                                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                                        <img id="illustration-ref2-thumbnail" class="hidden" alt="参照画像 ref2 のプレビュー"
+                                            style="width: 72px; height: 72px; object-fit: contain; border: 1px solid var(--border-secondary); border-radius: 4px; background: var(--bg-tertiary);">
+                                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                            <input type="file" id="illustration-ref2-input" accept="image/*" style="display: none;">
+                                            <button type="button" id="illustration-ref2-upload-btn" class="settings-action-button" style="font-size: 12px;">画像を選択</button>
+                                            <button type="button" id="illustration-ref2-clear-btn" class="settings-action-button hidden" style="font-size: 12px;">クリア</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div id="illustration-engine-tabs" class="illustration-engine-tabs" role="tablist" aria-label="挿絵生成エンジン設定">
                             <button type="button" class="illustration-engine-tab" role="tab" data-engine-id="anima" aria-selected="true">Anima</button>
                             <button type="button" class="illustration-engine-tab" role="tab" data-engine-id="krea2" aria-selected="false">Krea2</button>
@@ -9684,6 +9718,14 @@ elevationHoverOption: document.getElementById('elevation-hover-option'),
             illustrationEnginePanel: document.getElementById('illustration-engine-panel'),
             illustrationEnginePlaceholder: document.getElementById('illustration-engine-placeholder'),
             comfyBaseUrlInput: document.getElementById('comfy-base-url'),
+            illustrationRef1Input: document.getElementById('illustration-ref1-input'),
+            illustrationRef1UploadBtn: document.getElementById('illustration-ref1-upload-btn'),
+            illustrationRef1Thumbnail: document.getElementById('illustration-ref1-thumbnail'),
+            illustrationRef1ClearBtn: document.getElementById('illustration-ref1-clear-btn'),
+            illustrationRef2Input: document.getElementById('illustration-ref2-input'),
+            illustrationRef2UploadBtn: document.getElementById('illustration-ref2-upload-btn'),
+            illustrationRef2Thumbnail: document.getElementById('illustration-ref2-thumbnail'),
+            illustrationRef2ClearBtn: document.getElementById('illustration-ref2-clear-btn'),
             // ▼ 読み上げ（TTS）▼
             ttsModeToggleBtn: document.getElementById('tts-mode-toggle-btn'),
             ttsEnabledToggle: document.getElementById('tts-enabled-toggle'),
@@ -9993,6 +10035,8 @@ geminiIncludeThoughts: false,
                 illustrationActiveEngine: DEFAULT_ILLUSTRATION_ENGINE,
                 illustrationSettingsTab: DEFAULT_ILLUSTRATION_ENGINE,
                 illustrationEngines: buildDefaultIllustrationEngines(),
+                // 参照画像（data URL、全エンジン共通）。ref1 = AIキャラクター、ref2 = ユーザー側
+                illustrationRefImages: { ref1: '', ref2: '' },
                 comfyBaseUrl: DEFAULT_COMFY_BASE_URL,
                 // 複数ワークフロー管理（旧 comfyWorkflow 単一文字列からは loadSettings で移行する）
                 // 初期値は同梱の Anima 用 2 件。自分で登録すれば上書きできる
@@ -10755,6 +10799,12 @@ const dbUtils = {
                                 state.settings.activeProofreadingConfigId = oldConfig.id;
                             }
 
+                            // 参照画像は { ref1, ref2 } の data URL 文字列に正規化する（全エンジン共通）
+                            state.settings.illustrationRefImages = illustrationUtils.normalizeIllustrationRefImages(
+                                loadedSettings.illustrationRefImages !== undefined
+                                    ? loadedSettings.illustrationRefImages
+                                    : state.settings.illustrationRefImages
+                            );
                             // ── 挿絵生成: エンジン別状態（anima / krea2 / moss / h3）──
                             // 新形式（illustrationEngines）があればそれを正とし、旧形式（comfy* の単一式）しか
                             // 無ければ旧値を全エンジンへ複写して移行する。旧キーは読み取り専用として残す。
@@ -11254,14 +11304,54 @@ const dbUtils = {
                     'prompt', 'negative_prompt', 'model', 'vae', 'text_encoder', 'sampler', 'scheduler',
                     'steps', 'cfg', 'denoise', 'clip_skip', 'width', 'height', 'seed',
                     'user_avatar', 'char_avatar',
+                    'ref1', 'ref2',
                     'lora1', 'lora2', 'lora3', 'lora4',
                     'lora_str1', 'lora_str2', 'lora_str3', 'lora_str4',
                 ];
             },
 
-            // LLM 合成後でないと決まらないトークン
+            // LLM 合成後でないと決まらないトークン（参照画像は生成時に /upload/image で送ってから差し込む）
             deferredTokens() {
-                return ['prompt', 'negative_prompt', 'user_avatar', 'char_avatar'];
+                return ['prompt', 'negative_prompt', 'user_avatar', 'char_avatar', 'ref1', 'ref2'];
+            },
+
+            // 参照画像トークン（人物順）。ref1 = AIキャラクター、ref2 = ユーザー側
+            referenceTokens() {
+                return ['ref1', 'ref2'];
+            },
+
+            referenceTokenLabel(token) {
+                if (token === 'ref1') return 'AIキャラクターの参照画像';
+                if (token === 'ref2') return 'ユーザーの参照画像';
+                return '参照画像';
+            },
+
+            // 保存値 { ref1, ref2 } を data URL 文字列だけに正規化する
+            normalizeIllustrationRefImages(raw) {
+                const source = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+                const clean = (value) => (typeof value === 'string' && /^data:image\//i.test(value.trim()))
+                    ? value.trim()
+                    : '';
+                return { ref1: clean(source.ref1), ref2: clean(source.ref2) };
+            },
+
+            // 全エンジン共通の参照画像 data URL（未設定は空文字）
+            referenceImageDataUrl(token) {
+                if (!this.referenceTokens().includes(token)) return '';
+                const refs = this.normalizeIllustrationRefImages(state.settings && state.settings.illustrationRefImages);
+                return refs[token] || '';
+            },
+
+            // ワークフローが参照している %refN% のうち、画像が未設定のスロットを返す
+            missingReferenceTokens(tokens) {
+                const list = Array.isArray(tokens) ? tokens : [];
+                return list.filter(token => this.referenceTokens().includes(token) && !this.referenceImageDataUrl(token));
+            },
+
+            // ワークフロー文字列が参照している参照画像トークン（ref1, ref2 の順）
+            referencedReferenceTokens(workflowText) {
+                const found = this.findPlaceholders(workflowText || '');
+                return this.referenceTokens().filter(token => found.includes(token));
             },
 
             // カスタム プレースホルダ名を % を除いた正規形にする。不正形や組み込み名との衝突は空文字を返す
@@ -11324,6 +11414,18 @@ const dbUtils = {
             prepareWorkflow(nodeObject, settingsOverride) {
                 const built = this.buildTokenValues(settingsOverride);
                 const applied = this.substituteTokens(nodeObject, built.values);
+                // 参照画像は生成時にアップロードするが、スロットが空ならここで止める（LLM を無駄に呼ばない）
+                const missingRefs = this.missingReferenceTokens(applied.unresolved);
+                if (missingRefs.length) {
+                    const names = missingRefs.map(token => `%${token}%（${this.referenceTokenLabel(token)}）`).join('、');
+                    return {
+                        ok: false,
+                        unresolved: missingRefs,
+                        error: '参照画像が設定されていません: ' + names
+                            + '\n設定の「挿絵生成（ComfyUI）」の参照画像欄で画像を選ぶか、ワークフローから '
+                            + missingRefs.map(token => '%' + token + '%').join(', ') + ' を削除してください。',
+                    };
+                }
                 const unresolved = applied.unresolved.filter(token => !this.deferredTokens().includes(token));
                 if (unresolved.length) {
                     return {
@@ -11366,10 +11468,14 @@ const dbUtils = {
                 if (!parsed.ok) return parsed;
                 const values = this.buildTokenValues(settingsOverride).values;
                 const deferred = this.deferredTokens();
-                const rows = this.findPlaceholders(jsonText).map(token => ({
-                    token: token,
-                    resolved: deferred.includes(token) || Object.prototype.hasOwnProperty.call(values, token),
-                }));
+                const rows = this.findPlaceholders(jsonText).map(token => {
+                    const isRef = this.referenceTokens().includes(token);
+                    return {
+                        token: token,
+                        resolved: (deferred.includes(token) && (!isRef || !!this.referenceImageDataUrl(token)))
+                            || Object.prototype.hasOwnProperty.call(values, token),
+                    };
+                });
                 const prepared = this.prepareWorkflow(parsed.object, settingsOverride);
                 return {
                     ok: true,
@@ -11982,6 +12088,83 @@ const dbUtils = {
                     user_avatar: await this.blobToBase64(state.settings.userIconBlob),
                     char_avatar: await this.blobToBase64(state.settings.aiIconBlob),
                 };
+            },
+
+            // data URL をアップロード用の Blob に戻す（参照画像は settings に data URL で保存している）
+            dataUrlToBlob(dataUrl) {
+                const match = /^data:([^,]*?),(.*)$/s.exec(String(dataUrl || ''));
+                if (!match) throw new Error('参照画像のデータ形式が不正です。');
+                const meta = match[1];
+                const payload = match[2];
+                const mime = meta.split(';')[0] || 'image/png';
+                let bytes;
+                if (/;base64/i.test(meta)) {
+                    const binary = atob(payload.replace(/\s+/g, ''));
+                    bytes = new Uint8Array(binary.length);
+                    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                } else {
+                    bytes = new TextEncoder().encode(decodeURIComponent(payload));
+                }
+                return new Blob([bytes], { type: mime });
+            },
+
+            // ComfyUI の /upload/image へ 1 枚送り、返ったファイル名を返す
+            async uploadReferenceImage(base, token, dataUrl, signal) {
+                const blob = this.dataUrlToBlob(dataUrl);
+                const mime = blob.type || 'image/png';
+                const ext = mime === 'image/jpeg' ? 'jpg'
+                    : mime === 'image/webp' ? 'webp'
+                        : mime === 'image/gif' ? 'gif'
+                            : mime === 'image/bmp' ? 'bmp'
+                                : 'png';
+                const formData = new FormData();
+                formData.append('image', blob, `onasapo_${token}.${ext}`);
+                formData.append('overwrite', 'true');
+                formData.append('type', 'input');
+                const url = `${this.normalizeBaseUrl(base)}/upload/image`;
+                let response;
+                try {
+                    response = await fetch(url, {
+                        method: 'POST',
+                        body: formData,
+                        signal: signal || undefined,
+                    });
+                } catch (error) {
+                    if (error && error.name === 'AbortError') throw error;
+                    throw new Error(`ComfyUI へ接続できません (${error.message || error})`);
+                }
+                const bodyText = await response.text().catch(() => '');
+                if (!response.ok) {
+                    throw new Error(`ComfyUI が HTTP ${response.status} を返しました`
+                        + (bodyText ? `: ${bodyText.slice(0, 200)}` : ''));
+                }
+                let data = null;
+                try { data = JSON.parse(bodyText); } catch (error) { data = null; }
+                const name = data && typeof data.name === 'string' ? data.name.trim() : '';
+                if (!name) throw new Error('ComfyUI の応答に参照画像のファイル名がありません。');
+                return name;
+            },
+
+            // 使用中ワークフローが参照する参照画像だけを順にアップロードし、トークン値へ変換する
+            async resolveReferenceTokens(base, tokens, signal) {
+                const list = (Array.isArray(tokens) ? tokens : [])
+                    .filter((token, index, array) => this.referenceTokens().includes(token) && array.indexOf(token) === index);
+                const values = {};
+                for (const token of list) {
+                    const label = this.referenceTokenLabel(token);
+                    const dataUrl = this.referenceImageDataUrl(token);
+                    if (!dataUrl) {
+                        throw new Error(`参照画像が設定されていません: %${token}%（${label}）`
+                            + `\n設定の「挿絵生成（ComfyUI）」の参照画像欄で画像を選ぶか、ワークフローから %${token}% を削除してください。`);
+                    }
+                    try {
+                        values[token] = await this.uploadReferenceImage(base, token, dataUrl, signal);
+                    } catch (error) {
+                        if (error && error.name === 'AbortError') throw error;
+                        throw new Error(`参照画像 %${token}%（${label}）のアップロードに失敗しました: ${(error && error.message) || error}`);
+                    }
+                }
+                return values;
             },
 
             async testConnection() {
@@ -17197,8 +17380,28 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                 elements.comfyEditPromptToggle.checked = !!state.settings.comfyEditPromptBeforeSend;
                 this.fillComfyResolutionPresets();
                 this.renderIllustrationEngineTabs();
+                this.updateReferenceImageSettingsUI();
                 this.updateComfyDebugOutput();
                 this.updateIllustrationFooterButtons();
+            },
+            updateReferenceImageSettingsUI() {
+                const refs = illustrationUtils.normalizeIllustrationRefImages(state.settings.illustrationRefImages);
+                const slots = [
+                    [refs.ref1, elements.illustrationRef1Thumbnail, elements.illustrationRef1ClearBtn],
+                    [refs.ref2, elements.illustrationRef2Thumbnail, elements.illustrationRef2ClearBtn],
+                ];
+                slots.forEach(([dataUrl, thumbnail, clearBtn]) => {
+                    if (thumbnail) {
+                        if (dataUrl) {
+                            thumbnail.src = dataUrl;
+                            thumbnail.classList.remove('hidden');
+                        } else {
+                            thumbnail.src = '';
+                            thumbnail.classList.add('hidden');
+                        }
+                    }
+                    if (clearBtn) clearBtn.classList.toggle('hidden', !dataUrl);
+                });
             },
             fillComfyResolutionPresets() {
                 const select = elements.comfyResolutionPresetSelect;
@@ -18908,6 +19111,23 @@ _setupParamSlider(paramId, defaultValue, storageKey) {
                 if (elements.illustrationGenerateLastBtn) {
                     elements.illustrationGenerateLastBtn.addEventListener('click', () => this.generateIllustration());
                 }
+                // 参照画像（ref1 / ref2）の選択・クリア。全エンジン共通の設定
+                [
+                    ['ref1', elements.illustrationRef1Input, elements.illustrationRef1UploadBtn, elements.illustrationRef1ClearBtn],
+                    ['ref2', elements.illustrationRef2Input, elements.illustrationRef2UploadBtn, elements.illustrationRef2ClearBtn],
+                ].forEach(([token, input, uploadBtn, clearBtn]) => {
+                    if (uploadBtn && input) {
+                        uploadBtn.addEventListener('click', () => input.click());
+                        input.addEventListener('change', (event) => {
+                            const file = event.target.files && event.target.files[0];
+                            if (file) this.handleReferenceImageUpload(token, file);
+                            event.target.value = '';
+                        });
+                    }
+                    if (clearBtn) {
+                        clearBtn.addEventListener('click', () => this.clearReferenceImage(token));
+                    }
+                });
                 // ▼ 読み上げ（TTS）▼
                 if (elements.ttsModeToggleBtn) {
                     elements.ttsModeToggleBtn.addEventListener('click', () => this.toggleTtsMode());
@@ -21482,8 +21702,18 @@ helpIcons.forEach(icon => {
                     }
                     stamp('画像プロンプト確定');
 
+                    // 使用中ワークフローが参照する %refN% だけ、送信前に /upload/image へ送ってファイル名を得る
+                    const referencedRefTokens = illustrationUtils.referencedReferenceTokens(record.json);
+                    let referenceValues = {};
+                    if (referencedRefTokens.length) {
+                        stamp('参照画像アップロード開始');
+                        referenceValues = await illustrationUtils.resolveReferenceTokens(
+                            base, referencedRefTokens, state.illustrationJob.controller.signal);
+                        stamp('参照画像アップロード完了');
+                    }
                     const promptValues = Object.assign(
                         { prompt: built.finalPrompt, negative_prompt: built.negativePrompt },
+                        referenceValues,
                         await illustrationUtils.resolveAvatarTokens()
                     );
                     const applied = illustrationUtils.applyPromptTokens(prepared.object, promptValues);
@@ -23359,6 +23589,41 @@ helpIcons.forEach(icon => {
                     document.documentElement.style.setProperty('--chat-background-image', 'none');
                     uiUtils.updateBackgroundSettingsUI();
                 } catch (error) {
+                }
+            },
+            // 参照画像（%ref1% / %ref2%）は data URL にして settings.illustrationRefImages へ保存する
+            async handleReferenceImageUpload(token, file) {
+                if (!file) return;
+                if (!String(file.type || '').startsWith('image/')) {
+                    await uiUtils.showCustomAlert('参照画像には画像ファイルを選択してください。');
+                    return;
+                }
+                try {
+                    const dataUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(String(reader.result || ''));
+                        reader.onerror = () => reject(new Error('画像の読み込みに失敗しました。'));
+                        reader.readAsDataURL(file);
+                    });
+                    if (!/^data:image\//i.test(dataUrl)) throw new Error('画像ファイルとして読み込めませんでした。');
+                    const current = illustrationUtils.normalizeIllustrationRefImages(state.settings.illustrationRefImages);
+                    current[token] = dataUrl;
+                    await dbUtils.saveSetting('illustrationRefImages', current);
+                    state.settings.illustrationRefImages = current;
+                    uiUtils.updateReferenceImageSettingsUI();
+                } catch (error) {
+                    await uiUtils.showCustomAlert(`参照画像の処理エラー: ${error.message || error}`);
+                }
+            },
+            async clearReferenceImage(token) {
+                try {
+                    const current = illustrationUtils.normalizeIllustrationRefImages(state.settings.illustrationRefImages);
+                    current[token] = '';
+                    await dbUtils.saveSetting('illustrationRefImages', current);
+                    state.settings.illustrationRefImages = current;
+                    uiUtils.updateReferenceImageSettingsUI();
+                } catch (error) {
+                    await uiUtils.showCustomAlert(`参照画像の削除エラー: ${error.message || error}`);
                 }
             },
             async handleIconUpload(type, file) {
