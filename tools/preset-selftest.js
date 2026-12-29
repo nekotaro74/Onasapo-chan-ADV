@@ -124,12 +124,57 @@ check('Anima SnapRef の検証済みパラメータ',
         sampler: animaDef.params.sampler, scheduler: animaDef.params.scheduler,
         width: animaDef.params.width, height: animaDef.params.height,
         negative: animaDef.params.negative,
+        text_encoder: animaDef.params.text_encoder, vae: animaDef.params.vae, denoise: animaDef.params.denoise,
     },
     {
         checkpoint: 'Anima\\A21_絵師タグ対応学習_Fn-Mix-Anima-V4.1.safetensors',
         steps: 20, cfg: 4.5, sampler: 'er_sde', scheduler: 'simple',
         width: 832, height: 1216,
         negative: 'worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, bad anatomy, bad hands, extra arms, extra fingers, missing fingers, watermark, signature, text',
+        text_encoder: 'Anima\\qwen_3_06b_base.safetensors',
+        vae: 'qwen_image_vae.safetensors',
+        denoise: 1,
+    });
+check('Anima SnapRef の CLIPLoader は %text_encoder%', animaDef.object['2'].inputs.clip_name, '%text_encoder%');
+check('Anima SnapRef の VAELoader は %vae%', animaDef.object['3'].inputs.vae_name, '%vae%');
+check('Anima SnapRef の KSampler は %denoise%', animaDef.object['9'].inputs.denoise, '%denoise%');
+check('Anima SnapRef に VAE/テキストエンコーダ/denoise/LoRA プレースホルダがある',
+    ['%vae%', '%text_encoder%', '%denoise%', '%lora1%', '%lora_str1%', '%lora4%', '%lora_str4%']
+        .map(token => JSON.stringify(animaDef.object).includes(token)),
+    [true, true, true, true, true, true, true]);
+check('Anima SnapRef の Power Lora Loader(12)',
+    {
+        class_type: animaDef.object['12'].class_type,
+        inputs: animaDef.object['12'].inputs,
+    },
+    {
+        class_type: 'Power Lora Loader (rgthree)',
+        inputs: {
+            PowerLoraLoaderHeaderWidget: { type: 'PowerLoraLoaderHeaderWidget' },
+            lora_1: { on: false, lora: '%lora1%', strength: '%lora_str1%' },
+            lora_2: { on: false, lora: '%lora2%', strength: '%lora_str2%' },
+            lora_3: { on: false, lora: '%lora3%', strength: '%lora_str3%' },
+            lora_4: { on: false, lora: '%lora4%', strength: '%lora_str4%' },
+            model: ['1', 0],
+            clip: ['2', 0],
+        },
+    });
+check('Anima SnapRef の LoRA ノード(12)からの配線',
+    {
+        snapref_model: animaDef.object['8'].inputs.model,
+        snapref_clip: animaDef.object['8'].inputs.clip,
+        positive_clip: animaDef.object['5'].inputs.clip,
+        negative_clip: animaDef.object['6'].inputs.clip,
+        snapref_vae: animaDef.object['8'].inputs.vae,
+        sampler_model: animaDef.object['9'].inputs.model,
+    },
+    {
+        snapref_model: ['12', 0],
+        snapref_clip: ['12', 1],
+        positive_clip: ['12', 1],
+        negative_clip: ['12', 1],
+        snapref_vae: ['3', 0],
+        sampler_model: ['8', 0],
     });
 check('Anima SnapRef の SnapRefSimple 設定は固定値のまま',
     {
@@ -162,6 +207,8 @@ const PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYA
 state.settings = {
     illustrationRefImages: { ref1: PNG_DATA_URL, ref2: PNG_DATA_URL },
     comfyModel: animaDef.params.checkpoint,
+    comfyVae: animaDef.params.vae,
+    comfyTextEncoder: animaDef.params.text_encoder,
     comfyNegativePrompt: '', comfyWidth: 1024, comfyHeight: 1536,
     comfySteps: 8, comfyCfg: 1, comfySampler: 'euler', comfyScheduler: 'simple',
     comfySeed: 1, comfyDenoise: 1, comfyClipSkip: 1, comfyCustomPlaceholders: [],
@@ -220,6 +267,9 @@ check('新規 moss のパラメータは Moss プリセット由来',
 check('新規 anima のパラメータは Anima SnapRef プリセット由来（checkpoint は model へ）',
     {
         model: fresh.anima.comfyModel,
+        vae: fresh.anima.comfyVae,
+        textEncoder: fresh.anima.comfyTextEncoder,
+        denoise: fresh.anima.comfyDenoise,
         width: fresh.anima.comfyWidth, height: fresh.anima.comfyHeight,
         steps: fresh.anima.comfySteps, cfg: fresh.anima.comfyCfg,
         sampler: fresh.anima.comfySampler, scheduler: fresh.anima.comfyScheduler,
@@ -229,11 +279,17 @@ check('新規 anima のパラメータは Anima SnapRef プリセット由来（
     },
     {
         model: animaDef.params.checkpoint,
+        vae: animaDef.params.vae,
+        textEncoder: animaDef.params.text_encoder,
+        denoise: animaDef.params.denoise,
         width: 832, height: 1216, steps: 20, cfg: 4.5,
         sampler: 'er_sde', scheduler: 'simple', preset: 'custom',
         negative: animaDef.params.negative,
         loras: engineApi.buildDefaultComfyLoraSlots(),
     });
+check('新規 anima の同梱ワークフローは新版（%vae% 等）',
+    [fresh.anima.comfyWorkflows[2].id, fresh.anima.comfyWorkflows[2].json],
+    [animaDef.id, JSON.stringify(animaDef.object, null, 2)]);
 check('2ref は sampler/scheduler がワークフロー側に固定値で残る（プリセットに項目なし）',
     {
         sampler: twoRefDef.object['13'].inputs.sampler_name,
@@ -243,12 +299,18 @@ check('2ref は sampler/scheduler がワークフロー側に固定値で残る�
     },
     { sampler: 'euler', scheduler: 'simple', hasSamplerParam: false, hasSchedulerParam: false });
 
-// ── LoRA: loras は空・ワークフローに %loraN% なし → JSON もスロットも触らない ──
+// ── LoRA: loras は空。Anima だけが Power Lora Loader で %loraN% を受け取る ──
 engineApi.BUNDLED_ILLUSTRATION_PRESETS.forEach(def => {
     check(def.name + ' の loras は空', def.params.loras, []);
-    checkTrue(def.name + ' に %loraN% プレースホルダは無い',
-        !/%lora(?:[1-4]|_str[1-4])%/.test(JSON.stringify(def.object)));
 });
+check('Anima 以外の同梱プリセットに %loraN% プレースホルダは無い',
+    engineApi.BUNDLED_ILLUSTRATION_PRESETS
+        .filter(def => def.id !== 'wf-bundled-anima-snapref-artist-asym')
+        .filter(def => /%lora(?:[1-4]|_str[1-4])%/.test(JSON.stringify(def.object)))
+        .map(def => def.id),
+    []);
+checkTrue('Anima は %lora1%/%lora_str1% を持つ',
+    /%lora1%/.test(JSON.stringify(animaDef.object)) && /%lora_str1%/.test(JSON.stringify(animaDef.object)));
 check('Krea2 の固定 LoRA ノード(4) はそのまま',
     {
         lora_name: animeDef.object['4'].inputs.lora_name,
@@ -457,6 +519,126 @@ const oldMarkerSecond = engineApi.syncBundledPresetsWithVersion(oldInstall, oldM
 check('Anima 同梱は現行マーカーで復活・重複しない',
     [oldMarkerSecond.applied, oldMarkerSecond.changed, JSON.stringify(oldInstall)],
     [false, false, afterOldMarker]);
+
+// ── A3c: v2 同梱 Anima（未編集は差し替え、編集済みは保護して別名追加） ──
+const oldAnimaObject = {
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: '%model%', weight_dtype: 'default' } },
+    '2': {
+        class_type: 'CLIPLoader',
+        inputs: { clip_name: 'Anima\\qwen_3_06b_base.safetensors', type: 'stable_diffusion', device: 'default' },
+    },
+    '3': { class_type: 'VAELoader', inputs: { vae_name: 'qwen_image_vae.safetensors' } },
+    '5': { class_type: 'CLIPTextEncode', inputs: { text: '%prompt%', clip: ['2', 0] } },
+    '6': { class_type: 'CLIPTextEncode', inputs: { text: '%negative_prompt%', clip: ['2', 0] } },
+    '7': { class_type: 'EmptyLatentImage', inputs: { width: '%width%', height: '%height%', batch_size: 1 } },
+    '8': {
+        class_type: 'SnapRefSimple',
+        inputs: {
+            model: ['1', 0], clip: ['2', 0], vae: ['3', 0],
+            adapter: 'Anima\\制御系\\snapref_v3.safetensors',
+            reference: '%ref1%', reference_2: '%ref2%', mode: 'Character & Style',
+            strength: 0.75, fidelity: 0.5, two_characters: true, strength_2: 1,
+        },
+    },
+    '9': {
+        class_type: 'KSampler',
+        inputs: {
+            model: ['8', 0], positive: ['5', 0], negative: ['6', 0], latent_image: ['7', 0],
+            seed: '%seed%', steps: '%steps%', cfg: '%cfg%',
+            sampler_name: '%sampler%', scheduler: '%scheduler%', denoise: 1,
+        },
+    },
+    '10': { class_type: 'VAEDecode', inputs: { samples: ['9', 0], vae: ['3', 0] } },
+    '11': {
+        class_type: 'SaveImage',
+        inputs: { filename_prefix: 'LINEApp/_gen', images: ['10', 0] },
+    },
+};
+const oldAnimaJson = JSON.stringify(oldAnimaObject, null, 2);
+const newAnimaJson = JSON.stringify(animaDef.object, null, 2);
+const oldBundledWorkflow = {
+    id: 'wf-bundled-anima-snapref-artist-asym',
+    name: 'Anima SnapRef ArtistMix Asym (同梱・実績)',
+    json: oldAnimaJson,
+};
+
+// 未編集の同梱は同じ id・同じ位置で新版 JSON に差し替わり、パラメータも再適用される
+const unmodifiedInstall = {
+    anima: engineApi.createIllustrationEngineState({
+        source: {
+            comfyWorkflows: [userWorkflow, oldBundledWorkflow],
+            comfyActiveWorkflowId: 'wf-user-krea',
+            comfyVae: 'old-vae.safetensors',
+            comfyTextEncoder: 'old-te.safetensors',
+            comfyDenoise: 0.25,
+        },
+        defaultWorkflows: false,
+    }),
+    krea2: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
+    moss: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
+    h3: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
+};
+const replaceSync = engineApi.syncBundledPresetsWithVersion(unmodifiedInstall, 2);
+check('旧バージョン(2)の未編集同梱は差分あり', [replaceSync.applied, replaceSync.changed], [true, true]);
+check('未編集同梱は同じ位置・同じ id・同じ名前で置き換わる',
+    [unmodifiedInstall.anima.comfyWorkflows.length, unmodifiedInstall.anima.comfyWorkflows[1].id,
+        unmodifiedInstall.anima.comfyWorkflows[1].name],
+    [2, 'wf-bundled-anima-snapref-artist-asym', 'Anima SnapRef ArtistMix Asym (同梱・実績)']);
+check('未編集同梱の JSON が新版になる',
+    unmodifiedInstall.anima.comfyWorkflows[1].json, newAnimaJson);
+check('未編集同梱の置換でパラメータが再適用される',
+    [unmodifiedInstall.anima.comfyVae, unmodifiedInstall.anima.comfyTextEncoder, unmodifiedInstall.anima.comfyDenoise,
+        unmodifiedInstall.anima.comfyModel],
+    [animaDef.params.vae, animaDef.params.text_encoder, animaDef.params.denoise, animaDef.params.checkpoint]);
+check('未編集同梱の置換でユーザーの使用中ワークフローは変わらない',
+    [unmodifiedInstall.anima.comfyWorkflows[0], unmodifiedInstall.anima.comfyActiveWorkflowId],
+    [userWorkflow, 'wf-user-krea']);
+
+// 利用者が編集した同梱は残し、新版は別名・別 id で追加する
+const editedAnima = JSON.parse(oldAnimaJson);
+editedAnima['8'].inputs.strength = 0.9;
+const editedJson = JSON.stringify(editedAnima, null, 2);
+const editedInstall = {
+    anima: engineApi.createIllustrationEngineState({
+        source: {
+            comfyWorkflows: [{
+                id: 'wf-bundled-anima-snapref-artist-asym',
+                name: 'Anima SnapRef ArtistMix Asym (同梱・実績)',
+                json: editedJson,
+            }],
+            comfyActiveWorkflowId: 'wf-bundled-anima-snapref-artist-asym',
+        },
+        defaultWorkflows: false,
+    }),
+    krea2: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
+    moss: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
+    h3: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
+};
+const editedSync = engineApi.syncBundledPresetsWithVersion(editedInstall, 2);
+check('編集済み同梱がある場合は changed=true', [editedSync.applied, editedSync.changed], [true, true]);
+check('編集済み同梱は無変更のまま残る',
+    editedInstall.anima.comfyWorkflows[0],
+    {
+        id: 'wf-bundled-anima-snapref-artist-asym',
+        name: 'Anima SnapRef ArtistMix Asym (同梱・実績)',
+        json: editedJson,
+    });
+check('編集済みの場合は新版が別名・別 id で追加される',
+    editedInstall.anima.comfyWorkflows.slice(1).map(workflow => [workflow.id, workflow.name, workflow.json]),
+    [[
+        'wf-bundled-anima-snapref-artist-asym-2',
+        'Anima SnapRef ArtistMix Asym (同梱・実績) (2)',
+        newAnimaJson,
+    ]]);
+check('編集済み同梱の追加でも選択中のワークフローは奪わない',
+    editedInstall.anima.comfyActiveWorkflowId, 'wf-bundled-anima-snapref-artist-asym');
+check('編集済み同梱の追加でもパラメータは適用される',
+    [editedInstall.anima.comfyVae, editedInstall.anima.comfyTextEncoder, editedInstall.anima.comfyDenoise],
+    [animaDef.params.vae, animaDef.params.text_encoder, animaDef.params.denoise]);
+const editedAfter = JSON.stringify(editedInstall);
+const editedRetry = engineApi.syncBundledPresetsWithVersion(editedInstall, 2);
+check('同じ旧バージョンで再同期しても新版を重複追加しない',
+    [editedRetry.changed, JSON.stringify(editedInstall)], [false, editedAfter]);
 
 // ── UI 保存経路: 既定設定にバージョンマーカーがある ──────────
 checkTrue('既定設定に bundledPresetsVersion がある',

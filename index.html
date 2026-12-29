@@ -9181,13 +9181,13 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             for (let i = 0; i < DEFAULT_COMFY_LORA_SLOTS; i++) slots.push({ name: '', strength: 1 });
             return slots;
         };
-        // ── 同梱する実績プリセット（A3 / A3b）────────────────────────
+        // ── 同梱する実績プリセット（A3 / A3b / A3c）──────────────────
         // voice-call-deploy/presets/*.json（Krea2 3件・Moss 1件）と
         // anima_artist_asym_preset.json（Anima SnapRef ArtistMix Asym）をアプリ内蔵のワークフロー形式へ変換したもの。
         // 参照画像トークンは A2 の %ref1% / %ref2% へ、%checkpoint% は %model% へ置換済み。
-        // LoRA: 各プリセットの loras は空で、ワークフロー側にも %loraN% プレースホルダが無いため
-        // スロットへは割り当てず、ワークフロー JSON の LoRA ノードもそのまま（固定名）で同梱する。
-        const BUNDLED_PRESETS_VERSION = 2;
+        // LoRA: 各プリセットの loras は空。Krea2/Moss は固定名の LoRA ノードをそのまま同梱し、
+        // Anima SnapRef は %loraN% / %lora_strN% を参照する Power Lora Loader を持つ。
+        const BUNDLED_PRESETS_VERSION = 3;
         const BUNDLED_PRESETS_SETTING_KEY = 'bundledPresetsVersion';
         // ── シーンプロンプトのモデル別テンプレート（A4）────────────────
         // LINE風アプリへ登録済みの「既定（うみ作）」を正本としてそのまま移植する。
@@ -9974,6 +9974,9 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 "name": "Anima SnapRef ArtistMix Asym (同梱・実績)",
                 "params": {
                     "checkpoint": "Anima\\A21_絵師タグ対応学習_Fn-Mix-Anima-V4.1.safetensors",
+                    "text_encoder": "Anima\\qwen_3_06b_base.safetensors",
+                    "vae": "qwen_image_vae.safetensors",
+                    "denoise": 1.0,
                     "steps": 20,
                     "cfg": 4.5,
                     "sampler": "er_sde",
@@ -9994,7 +9997,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "2": {
                         "class_type": "CLIPLoader",
                         "inputs": {
-                            "clip_name": "Anima\\qwen_3_06b_base.safetensors",
+                            "clip_name": "%text_encoder%",
                             "type": "stable_diffusion",
                             "device": "default"
                         }
@@ -10002,7 +10005,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "3": {
                         "class_type": "VAELoader",
                         "inputs": {
-                            "vae_name": "qwen_image_vae.safetensors"
+                            "vae_name": "%vae%"
                         }
                     },
                     "5": {
@@ -10010,8 +10013,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "inputs": {
                             "text": "%prompt%",
                             "clip": [
-                                "2",
-                                0
+                                "12",
+                                1
                             ]
                         }
                     },
@@ -10020,8 +10023,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "inputs": {
                             "text": "%negative_prompt%",
                             "clip": [
-                                "2",
-                                0
+                                "12",
+                                1
                             ]
                         }
                     },
@@ -10037,12 +10040,12 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "SnapRefSimple",
                         "inputs": {
                             "model": [
-                                "1",
+                                "12",
                                 0
                             ],
                             "clip": [
-                                "2",
-                                0
+                                "12",
+                                1
                             ],
                             "vae": [
                                 "3",
@@ -10082,7 +10085,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                             "cfg": "%cfg%",
                             "sampler_name": "%sampler%",
                             "scheduler": "%scheduler%",
-                            "denoise": 1
+                            "denoise": "%denoise%"
                         }
                     },
                     "10": {
@@ -10107,10 +10110,180 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                                 0
                             ]
                         }
+                    },
+                    "12": {
+                        "class_type": "Power Lora Loader (rgthree)",
+                        "inputs": {
+                            "PowerLoraLoaderHeaderWidget": {
+                                "type": "PowerLoraLoaderHeaderWidget"
+                            },
+                            "lora_1": {
+                                "on": false,
+                                "lora": "%lora1%",
+                                "strength": "%lora_str1%"
+                            },
+                            "lora_2": {
+                                "on": false,
+                                "lora": "%lora2%",
+                                "strength": "%lora_str2%"
+                            },
+                            "lora_3": {
+                                "on": false,
+                                "lora": "%lora3%",
+                                "strength": "%lora_str3%"
+                            },
+                            "lora_4": {
+                                "on": false,
+                                "lora": "%lora4%",
+                                "strength": "%lora_str4%"
+                            },
+                            "model": [
+                                "1",
+                                0
+                            ],
+                            "clip": [
+                                "2",
+                                0
+                            ]
+                        }
                     }
                 }
             }
         ];
+        // v2（A3b まで）の同梱ワークフロー。既存インストールの保存 JSON が
+        // これと完全に一致する（＝利用者が編集していない）ときだけ v3 へ置き換える。
+        const BUNDLED_PRESETS_PREVIOUS_OBJECTS = {
+            "wf-bundled-anima-snapref-artist-asym": {
+                "1": {
+                    "class_type": "UNETLoader",
+                    "inputs": {
+                        "unet_name": "%model%",
+                        "weight_dtype": "default"
+                    }
+                },
+                "2": {
+                    "class_type": "CLIPLoader",
+                    "inputs": {
+                        "clip_name": "Anima\\qwen_3_06b_base.safetensors",
+                        "type": "stable_diffusion",
+                        "device": "default"
+                    }
+                },
+                "3": {
+                    "class_type": "VAELoader",
+                    "inputs": {
+                        "vae_name": "qwen_image_vae.safetensors"
+                    }
+                },
+                "5": {
+                    "class_type": "CLIPTextEncode",
+                    "inputs": {
+                        "text": "%prompt%",
+                        "clip": [
+                            "2",
+                            0
+                        ]
+                    }
+                },
+                "6": {
+                    "class_type": "CLIPTextEncode",
+                    "inputs": {
+                        "text": "%negative_prompt%",
+                        "clip": [
+                            "2",
+                            0
+                        ]
+                    }
+                },
+                "7": {
+                    "class_type": "EmptyLatentImage",
+                    "inputs": {
+                        "width": "%width%",
+                        "height": "%height%",
+                        "batch_size": 1
+                    }
+                },
+                "8": {
+                    "class_type": "SnapRefSimple",
+                    "inputs": {
+                        "model": [
+                            "1",
+                            0
+                        ],
+                        "clip": [
+                            "2",
+                            0
+                        ],
+                        "vae": [
+                            "3",
+                            0
+                        ],
+                        "adapter": "Anima\\制御系\\snapref_v3.safetensors",
+                        "reference": "%ref1%",
+                        "reference_2": "%ref2%",
+                        "mode": "Character & Style",
+                        "strength": 0.75,
+                        "fidelity": 0.5,
+                        "two_characters": true,
+                        "strength_2": 1
+                    }
+                },
+                "9": {
+                    "class_type": "KSampler",
+                    "inputs": {
+                        "model": [
+                            "8",
+                            0
+                        ],
+                        "positive": [
+                            "5",
+                            0
+                        ],
+                        "negative": [
+                            "6",
+                            0
+                        ],
+                        "latent_image": [
+                            "7",
+                            0
+                        ],
+                        "seed": "%seed%",
+                        "steps": "%steps%",
+                        "cfg": "%cfg%",
+                        "sampler_name": "%sampler%",
+                        "scheduler": "%scheduler%",
+                        "denoise": 1
+                    }
+                },
+                "10": {
+                    "class_type": "VAEDecode",
+                    "inputs": {
+                        "samples": [
+                            "9",
+                            0
+                        ],
+                        "vae": [
+                            "3",
+                            0
+                        ]
+                    }
+                },
+                "11": {
+                    "class_type": "SaveImage",
+                    "inputs": {
+                        "filename_prefix": "LINEApp/_gen",
+                        "images": [
+                            "10",
+                            0
+                        ]
+                    }
+                }
+            }
+        };
+        const BUNDLED_PRESETS_PREVIOUS_JSON_BY_ID = {};
+        Object.keys(BUNDLED_PRESETS_PREVIOUS_OBJECTS).forEach(id => {
+            BUNDLED_PRESETS_PREVIOUS_JSON_BY_ID[id] = JSON.stringify(BUNDLED_PRESETS_PREVIOUS_OBJECTS[id], null, 2);
+        });
 
         // 同梱プリセット 1 件を、エンジン状態のワークフロー一覧へ追加する（既存の id は触らない）
         const buildBundledPresetRecord = (def, name) => ({
@@ -10122,6 +10295,10 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             const p = params && typeof params === 'object' ? params : {};
             if (typeof p.checkpoint === 'string' && p.checkpoint.trim()) engineState.comfyModel = p.checkpoint;
             if (typeof p.negative === 'string') engineState.comfyNegativePrompt = p.negative;
+            if (typeof p.vae === 'string' && p.vae.trim()) engineState.comfyVae = p.vae;
+            if (typeof p.text_encoder === 'string' && p.text_encoder.trim()) engineState.comfyTextEncoder = p.text_encoder;
+            const denoiseValue = parseFloat(p.denoise);
+            if (Number.isFinite(denoiseValue)) engineState.comfyDenoise = denoiseValue;
             const dimensionsChanged = Number.isFinite(Number(p.width)) || Number.isFinite(Number(p.height));
             if (Number.isFinite(Number(p.width))) engineState.comfyWidth = Number(p.width);
             if (Number.isFinite(Number(p.height))) engineState.comfyHeight = Number(p.height);
@@ -10144,23 +10321,62 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             if (!Array.isArray(engineState.comfyWorkflows)) engineState.comfyWorkflows = [];
             const existingIds = new Set(engineState.comfyWorkflows.map(workflow => workflow && workflow.id));
             const existingNames = new Set(engineState.comfyWorkflows.map(workflow => workflow && workflow.name));
-            let added = false;
+            let changed = false;
             let firstAddedId = '';
             defs.forEach(def => {
-                if (existingIds.has(def.id)) return;
+                const currentJson = JSON.stringify(def.object, null, 2);
+                const hasPrevious = Object.prototype.hasOwnProperty.call(BUNDLED_PRESETS_PREVIOUS_OBJECTS, def.id);
+                const previousObject = hasPrevious ? BUNDLED_PRESETS_PREVIOUS_OBJECTS[def.id] : def.object;
+                const previousJson = hasPrevious ? BUNDLED_PRESETS_PREVIOUS_JSON_BY_ID[def.id] : currentJson;
+                const matchesJson = (text, object, prettyText) => {
+                    if (text === prettyText) return true;
+                    try {
+                        return JSON.stringify(JSON.parse(text)) === JSON.stringify(object);
+                    } catch (error) {
+                        return false;
+                    }
+                };
+                const existing = engineState.comfyWorkflows.find(workflow => workflow && workflow.id === def.id);
+                if (existing) {
+                    if (matchesJson(existing.json, def.object, currentJson)) return;
+                    // 未編集の旧版同梱なら同じ id・同じ位置のまま新版へ差し替える
+                    if (previousJson !== currentJson && matchesJson(existing.json, previousObject, previousJson)) {
+                        existing.json = currentJson;
+                        changed = true;
+                        return;
+                    }
+                    // 同梱内容が変わっていないプリセットの編集済みエントリは従来どおり触らない
+                    if (previousJson === currentJson) return;
+                    // 利用者が編集したエントリは残し、新版を別名・別 id で追加する。
+                    // 同じ旧バージョンで再実行しても新版を重複追加しない
+                    const alreadyAdded = engineState.comfyWorkflows.some(workflow => workflow
+                        && workflow.json === currentJson
+                        && (workflow.id === def.id || String(workflow.id || '').startsWith(def.id + '-')));
+                    if (alreadyAdded) return;
+                }
+                let id = def.id;
+                let idSuffix = 2;
+                while (existingIds.has(id)) {
+                    id = `${def.id}-${idSuffix}`;
+                    idSuffix++;
+                }
                 let name = def.name;
                 let suffix = 2;
                 while (existingNames.has(name)) {
                     name = `${def.name} (${suffix})`;
                     suffix++;
                 }
-                existingIds.add(def.id);
+                existingIds.add(id);
                 existingNames.add(name);
-                engineState.comfyWorkflows.push(buildBundledPresetRecord(def, name));
-                added = true;
-                if (!firstAddedId) firstAddedId = def.id;
+                engineState.comfyWorkflows.push({
+                    id: id,
+                    name: name,
+                    json: currentJson,
+                });
+                changed = true;
+                if (!firstAddedId) firstAddedId = id;
             });
-            if (!added) return false;
+            if (!changed) return false;
             // パラメータはそのエンジンの先頭プリセットに合わせる（Krea2 は Anime の値を代表にする）
             applyBundledPresetParams(engineState, defs[0].params);
             if (!engineState.comfyActiveWorkflowId || !existingIds.has(engineState.comfyActiveWorkflowId)) {
