@@ -8331,6 +8331,22 @@ font-size: 1.142em !important;
                             </div>
                         </details>
 
+                        <details style="margin-top: 10px; border: 1px solid var(--border-tertiary); border-radius: 5px;">
+                            <summary style="cursor: pointer; font-size: 13px; padding: 8px; font-weight: bold; color: var(--text-secondary);">
+                                シーンプロンプトテンプレート（エンジン別）
+                            </summary>
+                            <div style="padding: 10px; padding-top: 5px;">
+                                <label for="comfy-scene-prompt-template">最終的な画像プロンプトのテンプレート:</label>
+                                <textarea id="comfy-scene-prompt-template" rows="5" aria-label="シーンプロンプトテンプレート"></textarea>
+                                <p style="font-size: 11px; color: var(--text-secondary); margin-top: -5px;">
+                                    ※ <code>{scene}</code> に quiet 生成の結果、<code>{characters}</code> にキャラ外見プレフィックス（トグルOFFなら空）、<code>{clothing}</code> に台帳の衣装・状態、<code>{situation}</code> に台帳の場所・背景・時間帯が入ります。<br>
+                                    ※ 非空のときはこのテンプレートが合成そのものになり、共通プロンプトプレフィックスの合成は重ねません。空にすると従来の合成（共通 → キャラ → LLM結果）に戻ります。<br>
+                                    ※ 未知の <code>{プレースホルダ}</code> はそのまま残り、デバッグ表示に一覧が出ます。
+                                </p>
+                                <button id="comfy-scene-template-reset-btn" class="settings-action-button" style="font-size: 12px;">既定に戻す</button>
+                            </div>
+                        </details>
+
                     <details open style="margin-top: 10px; border: 1px solid var(--border-tertiary); border-radius: 5px;">
                         <summary style="cursor: pointer; font-size: 13px; padding: 8px; font-weight: bold; color: var(--text-secondary);">
                             モデル選択と生成パラメータ
@@ -8443,6 +8459,43 @@ font-size: 1.142em !important;
                         <div id="illustration-engine-placeholder" class="illustration-engine-stub hidden" role="tabpanel">
                             MiniMax H3（動画エンジン）は Phase B で実装します。
                         </div>
+
+                        <details id="illustration-ledger-details" style="margin-top: 15px; border: 1px solid var(--border-tertiary); border-radius: 5px;">
+                            <summary style="cursor: pointer; font-size: 13px; padding: 8px; font-weight: bold; color: var(--text-secondary);">
+                                台帳（現在のセッションの場面・衣装状態）
+                            </summary>
+                            <div style="padding: 10px; padding-top: 5px;">
+                                <p style="font-size: 11px; color: var(--text-secondary); margin-top: 0;">
+                                    ※ いま開いているチャットセッション専用の台帳です。セッションを切り替えると、そのセッションの値が表示されます。<br>
+                                    ※ <code>{situation}</code> には場所・背景・時間帯、<code>{clothing}</code> には各人物の衣装と状態が入ります（空欄は省略）。
+                                </p>
+                                <div id="illustration-ledger-session-info" style="font-size: 11px; color: var(--text-secondary); margin-bottom: 6px;"></div>
+                                <label for="illustration-ledger-place">場所 (place):</label>
+                                <input type="text" id="illustration-ledger-place" aria-label="台帳: 場所">
+                                <label for="illustration-ledger-background">背景 (background):</label>
+                                <input type="text" id="illustration-ledger-background" aria-label="台帳: 背景">
+                                <label for="illustration-ledger-time">時間帯 (time):</label>
+                                <input type="text" id="illustration-ledger-time" aria-label="台帳: 時間帯">
+                                <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
+                                    <div style="flex: 1 1 220px; padding: 8px; border: 1px solid var(--border-secondary); border-radius: 5px;">
+                                        <div style="font-size: 12px; font-weight: bold; margin-bottom: 6px;">キャラクター (char)</div>
+                                        <label for="illustration-ledger-char-outfit">衣装 (outfit):</label>
+                                        <input type="text" id="illustration-ledger-char-outfit" aria-label="台帳: キャラクターの衣装">
+                                        <label for="illustration-ledger-char-state">状態 (state):</label>
+                                        <input type="text" id="illustration-ledger-char-state" aria-label="台帳: キャラクターの状態">
+                                    </div>
+                                    <div style="flex: 1 1 220px; padding: 8px; border: 1px solid var(--border-secondary); border-radius: 5px;">
+                                        <div style="font-size: 12px; font-weight: bold; margin-bottom: 6px;">ユーザー (user)</div>
+                                        <label for="illustration-ledger-user-outfit">衣装 (outfit):</label>
+                                        <input type="text" id="illustration-ledger-user-outfit" aria-label="台帳: ユーザーの衣装">
+                                        <label for="illustration-ledger-user-state">状態 (state):</label>
+                                        <input type="text" id="illustration-ledger-user-state" aria-label="台帳: ユーザーの状態">
+                                    </div>
+                                </div>
+                                <button type="button" id="illustration-ledger-save-btn" class="settings-action-button" style="font-size: 12px; margin-top: 10px;">このセッションの台帳を保存</button>
+                                <span id="illustration-ledger-status" style="font-size: 12px; margin-left: 8px; color: var(--text-secondary);"></span>
+                            </div>
+                        </details>
 
                         <details style="margin-top: 15px; border: 1px solid var(--border-tertiary); border-radius: 5px;">
                             <summary style="cursor: pointer; font-size: 13px; padding: 8px; font-weight: bold; color: var(--text-secondary);">
@@ -9136,6 +9189,21 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
         // スロットへは割り当てず、ワークフロー JSON の LoRA ノードもそのまま（固定名）で同梱する。
         const BUNDLED_PRESETS_VERSION = 2;
         const BUNDLED_PRESETS_SETTING_KEY = 'bundledPresetsVersion';
+        // ── シーンプロンプトのモデル別テンプレート（A4）────────────────
+        // LINE風アプリへ登録済みの「既定（うみ作）」を正本としてそのまま移植する。
+        // h3 は Phase B で実装するため空（空テンプレートは従来の合成へフォールバック）。
+        const DEFAULT_SCENE_PROMPT_TEMPLATES = {
+            anima: "masterpiece, best quality, score_7, year 2025, newest, {scene}, {characters}, {clothing}, {situation}",
+            krea2: "A single illustration of this exact moment: {scene}. {characters} - {clothing}. {situation}.",
+            moss: "Write the image prompt in English prose. Scene: {scene}. People: {characters}. Clothing and state: {clothing}. Moment: {situation}. Describe each person separately with their given identifying features, their clothing state, their position and their action.",
+            h3: "",
+        };
+        const SCENE_PROMPT_TEMPLATES_VERSION = 1;
+        const SCENE_PROMPT_TEMPLATES_SETTING_KEY = 'scenePromptTemplatesVersion';
+        const defaultSceneTemplateForEngine = (engineId) => (
+            Object.prototype.hasOwnProperty.call(DEFAULT_SCENE_PROMPT_TEMPLATES, engineId)
+                ? DEFAULT_SCENE_PROMPT_TEMPLATES[engineId] : ''
+        );
         const BUNDLED_ILLUSTRATION_PRESETS = [
             {
                 "id": "wf-bundled-krea2-identity-anime",
@@ -10114,6 +10182,31 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             }
             return { version: BUNDLED_PRESETS_VERSION, applied: true, changed: changed };
         };
+        // シーンテンプレートの既定値は一度だけ適用する（同梱プリセットと同じバージョン方式）。
+        // 保存済みのエンジン状態に comfyScenePromptTemplate が文字列で入っている場合は
+        // 利用者が触った値として上書きしない。未設定のエンジンだけ既定を入れる。
+        const syncScenePromptTemplatesWithVersion = (engines, savedVersion, rawEngines) => {
+            if (Number(savedVersion) === SCENE_PROMPT_TEMPLATES_VERSION) {
+                return { version: SCENE_PROMPT_TEMPLATES_VERSION, applied: false, changed: false };
+            }
+            let changed = false;
+            const rawMap = (rawEngines && typeof rawEngines === 'object' && !Array.isArray(rawEngines)) ? rawEngines : {};
+            if (engines && typeof engines === 'object') {
+                ILLUSTRATION_ENGINE_IDS.forEach(id => {
+                    const engine = engines[id];
+                    if (!engine || typeof engine !== 'object') return;
+                    const raw = rawMap[id];
+                    const touched = !!(raw && typeof raw === 'object' && typeof raw.comfyScenePromptTemplate === 'string');
+                    if (touched) return;
+                    const def = defaultSceneTemplateForEngine(id);
+                    if (engine.comfyScenePromptTemplate !== def) {
+                        engine.comfyScenePromptTemplate = def;
+                        changed = true;
+                    }
+                });
+            }
+            return { version: SCENE_PROMPT_TEMPLATES_VERSION, applied: true, changed: changed };
+        };
         // ── 挿絵生成のエンジン別状態（A1）────────────────────────
         // 画像エンジン（anima / krea2 / moss）と動画エンジン（h3）をタブで分ける。
         // h3 は Phase B で実装するため、ここでは状態の枠だけを持つ。
@@ -10131,7 +10224,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
         const ILLUSTRATION_ENGINE_STATE_KEYS = [
             'comfyWorkflows', 'comfyActiveWorkflowId', 'comfyCustomPlaceholders',
             'comfyPromptPrefix', 'comfyCharacterPrefix', 'comfyUseCharacterPrefix',
-            'comfyNegativePrompt', 'comfyImagePromptTemplate',
+            'comfyNegativePrompt', 'comfyImagePromptTemplate', 'comfyScenePromptTemplate',
             'comfyModel', 'comfyVae', 'comfyTextEncoder', 'comfySampler', 'comfyScheduler',
             'comfyResolutionPreset', 'comfyWidth', 'comfyHeight', 'comfySteps', 'comfyCfg',
             'comfyDenoise', 'comfyClipSkip', 'comfySeed', 'comfyTimeoutMs', 'comfyPollIntervalMs',
@@ -10206,6 +10299,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 comfyUseCharacterPrefix: pick('comfyUseCharacterPrefix', true) !== false,
                 comfyNegativePrompt: stringValue('comfyNegativePrompt', DEFAULT_ILLUSTRATION_NEGATIVE_PROMPT),
                 comfyImagePromptTemplate: stringValue('comfyImagePromptTemplate', DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE),
+                comfyScenePromptTemplate: stringValue('comfyScenePromptTemplate', defaultSceneTemplateForEngine(options.engineId)),
                 comfyModel: stringValue('comfyModel', ''),
                 comfyVae: stringValue('comfyVae', ''),
                 comfyTextEncoder: stringValue('comfyTextEncoder', ''),
@@ -10231,7 +10325,10 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             const engines = {};
             ILLUSTRATION_ENGINE_IDS.forEach(id => {
                 // anima は同梱の規定ワークフロー、krea2 / moss は実績プリセットを初期ワークフローに持つ
-                const engine = createIllustrationEngineState({ defaultWorkflows: id === DEFAULT_ILLUSTRATION_ENGINE });
+                const engine = createIllustrationEngineState({
+                    engineId: id,
+                    defaultWorkflows: id === DEFAULT_ILLUSTRATION_ENGINE,
+                });
                 addBundledPresetsToEngine(engine, id);
                 engines[id] = engine;
             });
@@ -10244,7 +10341,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             ILLUSTRATION_ENGINE_IDS.forEach(id => {
                 const raw = saved[id];
                 if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-                    engines[id] = createIllustrationEngineState({ source: raw, defaultWorkflows: false });
+                    engines[id] = createIllustrationEngineState({ engineId: id, source: raw, defaultWorkflows: false });
                     // 編集されていない旧い同梱ワークフロー 1 件だけなら同梱 2 件へ置き換える（従来の移行と同じ）
                     if (engines[id].comfyWorkflows.length === 1
                         && isUntouchedLegacyDefaultWorkflow(engines[id].comfyWorkflows[0])) {
@@ -10258,7 +10355,10 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     }
                     if (engines[id].comfyWorkflows.length === 0) engines[id].comfyActiveWorkflowId = '';
                 } else {
-                    engines[id] = createIllustrationEngineState({ defaultWorkflows: id === DEFAULT_ILLUSTRATION_ENGINE });
+                    engines[id] = createIllustrationEngineState({
+                        engineId: id,
+                        defaultWorkflows: id === DEFAULT_ILLUSTRATION_ENGINE,
+                    });
                 }
             });
             return engines;
@@ -10279,6 +10379,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             const engines = {};
             ILLUSTRATION_ENGINE_IDS.forEach(id => {
                 engines[id] = createIllustrationEngineState({
+                    engineId: id,
                     source: Object.assign({}, source, {
                         comfyWorkflows: workflows,
                         comfyActiveWorkflowId: activeId,
@@ -10763,7 +10864,19 @@ elevationHoverOption: document.getElementById('elevation-hover-option'),
             comfyUseCharacterPrefixToggle: document.getElementById('comfy-use-character-prefix-toggle'),
             comfyNegativePromptTextarea: document.getElementById('comfy-negative-prompt'),
             comfyImagePromptTemplateTextarea: document.getElementById('comfy-image-prompt-template'),
+            comfyScenePromptTemplateTextarea: document.getElementById('comfy-scene-prompt-template'),
+            comfySceneTemplateResetBtn: document.getElementById('comfy-scene-template-reset-btn'),
             comfyTemplateResetBtn: document.getElementById('comfy-template-reset-btn'),
+            illustrationLedgerSessionInfo: document.getElementById('illustration-ledger-session-info'),
+            illustrationLedgerPlaceInput: document.getElementById('illustration-ledger-place'),
+            illustrationLedgerBackgroundInput: document.getElementById('illustration-ledger-background'),
+            illustrationLedgerTimeInput: document.getElementById('illustration-ledger-time'),
+            illustrationLedgerCharOutfitInput: document.getElementById('illustration-ledger-char-outfit'),
+            illustrationLedgerCharStateInput: document.getElementById('illustration-ledger-char-state'),
+            illustrationLedgerUserOutfitInput: document.getElementById('illustration-ledger-user-outfit'),
+            illustrationLedgerUserStateInput: document.getElementById('illustration-ledger-user-state'),
+            illustrationLedgerSaveBtn: document.getElementById('illustration-ledger-save-btn'),
+            illustrationLedgerStatus: document.getElementById('illustration-ledger-status'),
             comfyHistoryCharCapInput: document.getElementById('comfy-history-char-cap'),
             comfyWidthInput: document.getElementById('comfy-width'),
             comfyHeightInput: document.getElementById('comfy-height'),
@@ -11025,6 +11138,10 @@ geminiIncludeThoughts: false,
                 illustrationEngines: buildDefaultIllustrationEngines(),
                 // A3: 同梱プリセットを反映済みのバージョン（再読み込みでの重複追加を防ぐ）
                 bundledPresetsVersion: BUNDLED_PRESETS_VERSION,
+                // A4: シーンプロンプト既定テンプレートを反映済みのバージョン
+                scenePromptTemplatesVersion: SCENE_PROMPT_TEMPLATES_VERSION,
+                // A4: セッション別の挿絵台帳 { [sessionId]: { place, background, time, characters: { char, user } } }
+                illustrationLedger: {},
                 // 参照画像（data URL、全エンジン共通）。ref1 = AIキャラクター、ref2 = ユーザー側
                 illustrationRefImages: { ref1: '', ref2: '' },
                 comfyBaseUrl: DEFAULT_COMFY_BASE_URL,
@@ -11795,6 +11912,12 @@ const dbUtils = {
                                     ? loadedSettings.illustrationRefImages
                                     : state.settings.illustrationRefImages
                             );
+                            // A4: セッション別の挿絵台帳
+                            state.settings.illustrationLedger = illustrationUtils.normalizeIllustrationLedger(
+                                loadedSettings.illustrationLedger !== undefined
+                                    ? loadedSettings.illustrationLedger
+                                    : state.settings.illustrationLedger
+                            );
                             // ── 挿絵生成: エンジン別状態（anima / krea2 / moss / h3）──
                             // 新形式（illustrationEngines）があればそれを正とし、旧形式（comfy* の単一式）しか
                             // 無ければ旧値を全エンジンへ複写して移行する。旧キーは読み取り専用として残す。
@@ -11833,12 +11956,28 @@ const dbUtils = {
                                 ? loadedSettings[BUNDLED_PRESETS_SETTING_KEY] : 0;
                             const bundledSync = syncBundledPresetsWithVersion(state.settings.illustrationEngines, savedBundledPresetsVersion);
                             state.settings[BUNDLED_PRESETS_SETTING_KEY] = bundledSync.version;
+                            // A4: シーンプロンプトの既定テンプレートは未設定のエンジンへ一度だけ入れる
+                            // （利用者が編集したテンプレートは保存値が文字列で残っているため上書きしない）
+                            const savedSceneTemplatesVersion = Object.prototype.hasOwnProperty.call(loadedSettings, SCENE_PROMPT_TEMPLATES_SETTING_KEY)
+                                ? loadedSettings[SCENE_PROMPT_TEMPLATES_SETTING_KEY] : 0;
+                            const sceneTemplateSync = syncScenePromptTemplatesWithVersion(
+                                state.settings.illustrationEngines,
+                                savedSceneTemplatesVersion,
+                                hasEngineMap ? loadedSettings.illustrationEngines : null
+                            );
+                            state.settings[SCENE_PROMPT_TEMPLATES_SETTING_KEY] = sceneTemplateSync.version;
+                            const syncWrites = [];
                             if (bundledSync.applied) {
-                                const writes = [this.saveSetting(BUNDLED_PRESETS_SETTING_KEY, bundledSync.version)];
-                                if (bundledSync.changed) {
-                                    writes.push(this.saveSetting('illustrationEngines', state.settings.illustrationEngines));
-                                }
-                                Promise.all(writes).catch(() => { }).then(() => resolve(state.settings));
+                                syncWrites.push(this.saveSetting(BUNDLED_PRESETS_SETTING_KEY, bundledSync.version));
+                            }
+                            if (sceneTemplateSync.applied) {
+                                syncWrites.push(this.saveSetting(SCENE_PROMPT_TEMPLATES_SETTING_KEY, sceneTemplateSync.version));
+                            }
+                            if (bundledSync.changed || sceneTemplateSync.changed) {
+                                syncWrites.push(this.saveSetting('illustrationEngines', state.settings.illustrationEngines));
+                            }
+                            if (syncWrites.length) {
+                                Promise.all(syncWrites).catch(() => { }).then(() => resolve(state.settings));
                             } else {
                                 resolve(state.settings);
                             }
@@ -11944,6 +12083,7 @@ const dbUtils = {
                                 state.loadedChatUpdatedAt = now;
                                 if (!state.currentChatId && savedId) {
                                     state.currentChatId = savedId;
+                                    if (elements.illustrationLedgerPlaceInput) uiUtils.renderIllustrationLedgerInputs();
                                 }
                                 if ((state.currentChatId || savedId) === (chatIdToUse || savedId)) {
                                     uiUtils.updateChatTitle(chatData.title);
@@ -12155,6 +12295,141 @@ const dbUtils = {
                     if (firstKey) return firstKey;
                 }
                 return 'anima';
+            },
+
+            // ── 挿絵台帳（A4、セッション別）────────────────────────
+            // 保存形: settings.illustrationLedger = { [sessionId]: { place, background, time,
+            //   characters: { char: { outfit, state }, user: { outfit, state } } } }
+            normalizeLedgerEntry(entry) {
+                const src = (entry && typeof entry === 'object' && !Array.isArray(entry)) ? entry : {};
+                const chars = (src.characters && typeof src.characters === 'object' && !Array.isArray(src.characters))
+                    ? src.characters : {};
+                const person = (raw) => ({
+                    outfit: raw && typeof raw.outfit === 'string' ? raw.outfit : '',
+                    state: raw && typeof raw.state === 'string' ? raw.state : '',
+                });
+                return {
+                    place: typeof src.place === 'string' ? src.place : '',
+                    background: typeof src.background === 'string' ? src.background : '',
+                    time: typeof src.time === 'string' ? src.time : '',
+                    characters: {
+                        char: person(chars.char),
+                        user: person(chars.user),
+                    },
+                };
+            },
+            normalizeIllustrationLedger(raw) {
+                const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+                const out = {};
+                Object.keys(src).forEach(key => {
+                    if (src[key] && typeof src[key] === 'object' && !Array.isArray(src[key])) {
+                        out[key] = this.normalizeLedgerEntry(src[key]);
+                    }
+                });
+                return out;
+            },
+            currentSessionLedgerKey() {
+                if (!state || state.currentChatId === null || state.currentChatId === undefined || state.currentChatId === '') return '';
+                return String(state.currentChatId);
+            },
+            getLedgerForSession(sessionId) {
+                const key = (sessionId === null || sessionId === undefined) ? '' : String(sessionId);
+                if (!key) return this.normalizeLedgerEntry(null);
+                const all = this.normalizeIllustrationLedger(state && state.settings ? state.settings.illustrationLedger : null);
+                return all[key] ? this.normalizeLedgerEntry(all[key]) : this.normalizeLedgerEntry(null);
+            },
+            setLedgerForSession(ledgerMap, sessionId, entry) {
+                const next = this.normalizeIllustrationLedger(ledgerMap);
+                const key = (sessionId === null || sessionId === undefined) ? '' : String(sessionId);
+                if (!key) return next;
+                next[key] = this.normalizeLedgerEntry(entry);
+                return next;
+            },
+            buildLedgerClothingText(ledger, names) {
+                const entry = this.normalizeLedgerEntry(ledger);
+                const labelChar = (names && typeof names.char === 'string' && names.char) ? names.char : 'char';
+                const labelUser = (names && typeof names.user === 'string' && names.user) ? names.user : 'user';
+                const parts = [];
+                [['char', labelChar], ['user', labelUser]].forEach(([key, label]) => {
+                    const person = entry.characters[key];
+                    const desc = [person.outfit.trim(), person.state.trim()].filter(value => value).join(', ');
+                    if (desc) parts.push(`${label}: ${desc}`);
+                });
+                return parts.join(', ');
+            },
+            buildLedgerSituationText(ledger) {
+                const entry = this.normalizeLedgerEntry(ledger);
+                return [entry.place.trim(), entry.background.trim(), entry.time.trim()]
+                    .filter(value => value).join(', ');
+            },
+            buildScenePromptSubstitutions(ledger, options) {
+                const opts = options || {};
+                return {
+                    scene: typeof opts.scene === 'string' ? opts.scene : '',
+                    characters: typeof opts.characters === 'string' ? opts.characters : '',
+                    clothing: this.buildLedgerClothingText(ledger, opts.names),
+                    situation: this.buildLedgerSituationText(ledger),
+                };
+            },
+            // シーンプロンプトテンプレートへ {scene} {characters} {clothing} {situation} を差し込む。
+            // 未知の {placeholder} はそのまま残し、一覧で返す。
+            composeScenePrompt(template, values) {
+                const raw = typeof template === 'string' ? template : '';
+                if (!raw.trim()) {
+                    return { finalPrompt: '', usedTemplate: false, unknownPlaceholders: [] };
+                }
+                const known = ['scene', 'characters', 'clothing', 'situation'];
+                const unknown = [];
+                const re = /\{([^{}]+)\}/g;
+                let match;
+                while ((match = re.exec(raw)) !== null) {
+                    const name = match[1];
+                    if (known.indexOf(name) === -1) {
+                        const token = '{' + name + '}';
+                        if (unknown.indexOf(token) === -1) unknown.push(token);
+                    }
+                }
+                let out = raw;
+                known.forEach(name => {
+                    const value = (values && typeof values[name] === 'string') ? values[name] : '';
+                    out = out.split('{' + name + '}').join(value);
+                });
+                return { finalPrompt: out.trim(), usedTemplate: true, unknownPlaceholders: unknown };
+            },
+            // 最終的な画像プロンプトを組み立てる。
+            // シーンテンプレートが非空ならテンプレートが合成そのもの（共通プレフィックスは重ねない）。
+            // 空なら従来どおり 共通プレフィックス → キャラ外見プレフィックス → キーワード の順で連結する。
+            buildFinalImagePrompt(engineSettings, keywords, ledger, names) {
+                const settings = (engineSettings && typeof engineSettings === 'object') ? engineSettings : {};
+                const rawCharacterPrefix = typeof settings.comfyCharacterPrefix === 'string' ? settings.comfyCharacterPrefix : '';
+                const characterPrefix = settings.comfyUseCharacterPrefix === false ? '' : rawCharacterPrefix;
+                const sceneTemplate = typeof settings.comfyScenePromptTemplate === 'string' ? settings.comfyScenePromptTemplate : '';
+                const sceneText = typeof keywords === 'string' ? keywords : '';
+                if (sceneTemplate.trim()) {
+                    const substitutions = this.buildScenePromptSubstitutions(ledger, {
+                        scene: sceneText,
+                        characters: characterPrefix,
+                        names: names,
+                    });
+                    const composed = this.composeScenePrompt(sceneTemplate, substitutions);
+                    return {
+                        finalPrompt: composed.finalPrompt,
+                        usedSceneTemplate: true,
+                        sceneTemplate: sceneTemplate,
+                        unknownPlaceholders: composed.unknownPlaceholders,
+                        clothing: substitutions.clothing,
+                        situation: substitutions.situation,
+                    };
+                }
+                const prefix = this.combinePrefixes(settings.comfyPromptPrefix, characterPrefix);
+                return {
+                    finalPrompt: this.combinePrefixes(prefix, sceneText),
+                    usedSceneTemplate: false,
+                    sceneTemplate: sceneTemplate,
+                    unknownPlaceholders: [],
+                    clothing: '',
+                    situation: '',
+                };
             },
 
             // 1応答につき複数枚持てる。古いものは消えず、viewIndex が表示中。
@@ -18275,6 +18550,7 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                 if (elements.comfyUseCharacterPrefixToggle) next.comfyUseCharacterPrefix = elements.comfyUseCharacterPrefixToggle.checked;
                 if (elements.comfyNegativePromptTextarea) next.comfyNegativePrompt = elements.comfyNegativePromptTextarea.value.trim();
                 if (elements.comfyImagePromptTemplateTextarea) next.comfyImagePromptTemplate = elements.comfyImagePromptTemplateTextarea.value;
+                if (elements.comfyScenePromptTemplateTextarea) next.comfyScenePromptTemplate = elements.comfyScenePromptTemplateTextarea.value;
                 if (elements.comfyModelSelect) next.comfyModel = elements.comfyModelSelect.value;
                 if (elements.comfyVaeSelect) next.comfyVae = elements.comfyVaeSelect.value;
                 if (elements.comfyTextEncoderSelect) next.comfyTextEncoder = elements.comfyTextEncoderSelect.value;
@@ -18306,6 +18582,11 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                 elements.comfyUseCharacterPrefixToggle.checked = engine.comfyUseCharacterPrefix !== false;
                 elements.comfyNegativePromptTextarea.value = engine.comfyNegativePrompt || '';
                 elements.comfyImagePromptTemplateTextarea.value = engine.comfyImagePromptTemplate || DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE;
+                if (elements.comfyScenePromptTemplateTextarea) {
+                    elements.comfyScenePromptTemplateTextarea.value = typeof engine.comfyScenePromptTemplate === 'string'
+                        ? engine.comfyScenePromptTemplate
+                        : defaultSceneTemplateForEngine(this.currentIllustrationSettingsTab());
+                }
                 this.fillComfyResolutionPresets();
                 elements.comfyResolutionPresetSelect.value = engine.comfyResolutionPreset || DEFAULT_COMFY_RESOLUTION_PRESET;
                 elements.comfyWidthInput.value = engine.comfyWidth ?? DEFAULT_COMFY_WIDTH;
@@ -18382,9 +18663,73 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                 elements.comfyEditPromptToggle.checked = !!state.settings.comfyEditPromptBeforeSend;
                 this.fillComfyResolutionPresets();
                 this.renderIllustrationEngineTabs();
+                this.renderIllustrationLedgerInputs();
                 this.updateReferenceImageSettingsUI();
                 this.updateComfyDebugOutput();
                 this.updateIllustrationFooterButtons();
+            },
+            // 現在のセッションの台帳を入力欄へ表示する（セッション切替時もここを呼ぶ）
+            renderIllustrationLedgerInputs() {
+                if (!elements.illustrationLedgerPlaceInput) return;
+                const sessionKey = illustrationUtils.currentSessionLedgerKey();
+                const entry = illustrationUtils.getLedgerForSession(sessionKey);
+                elements.illustrationLedgerPlaceInput.value = entry.place;
+                if (elements.illustrationLedgerBackgroundInput) elements.illustrationLedgerBackgroundInput.value = entry.background;
+                if (elements.illustrationLedgerTimeInput) elements.illustrationLedgerTimeInput.value = entry.time;
+                if (elements.illustrationLedgerCharOutfitInput) elements.illustrationLedgerCharOutfitInput.value = entry.characters.char.outfit;
+                if (elements.illustrationLedgerCharStateInput) elements.illustrationLedgerCharStateInput.value = entry.characters.char.state;
+                if (elements.illustrationLedgerUserOutfitInput) elements.illustrationLedgerUserOutfitInput.value = entry.characters.user.outfit;
+                if (elements.illustrationLedgerUserStateInput) elements.illustrationLedgerUserStateInput.value = entry.characters.user.state;
+                if (elements.illustrationLedgerSessionInfo) {
+                    elements.illustrationLedgerSessionInfo.textContent = sessionKey
+                        ? `保存先: 現在のセッション（ID: ${sessionKey}）`
+                        : '保存先: まだセッションがありません（メッセージを送信すると保存できます）';
+                }
+                if (elements.illustrationLedgerStatus) elements.illustrationLedgerStatus.textContent = '';
+            },
+            collectIllustrationLedgerFromInputs() {
+                return illustrationUtils.normalizeLedgerEntry({
+                    place: elements.illustrationLedgerPlaceInput ? elements.illustrationLedgerPlaceInput.value.trim() : '',
+                    background: elements.illustrationLedgerBackgroundInput ? elements.illustrationLedgerBackgroundInput.value.trim() : '',
+                    time: elements.illustrationLedgerTimeInput ? elements.illustrationLedgerTimeInput.value.trim() : '',
+                    characters: {
+                        char: {
+                            outfit: elements.illustrationLedgerCharOutfitInput ? elements.illustrationLedgerCharOutfitInput.value.trim() : '',
+                            state: elements.illustrationLedgerCharStateInput ? elements.illustrationLedgerCharStateInput.value.trim() : '',
+                        },
+                        user: {
+                            outfit: elements.illustrationLedgerUserOutfitInput ? elements.illustrationLedgerUserOutfitInput.value.trim() : '',
+                            state: elements.illustrationLedgerUserStateInput ? elements.illustrationLedgerUserStateInput.value.trim() : '',
+                        },
+                    },
+                });
+            },
+            async saveIllustrationLedgerFromUI() {
+                const sessionKey = illustrationUtils.currentSessionLedgerKey();
+                if (!sessionKey) {
+                    if (elements.illustrationLedgerStatus) {
+                        elements.illustrationLedgerStatus.textContent = '先にメッセージを送信してセッションを作成してください。';
+                        elements.illustrationLedgerStatus.style.color = 'var(--text-error, var(--text-link))';
+                    }
+                    return false;
+                }
+                const nextLedger = illustrationUtils.setLedgerForSession(
+                    state.settings.illustrationLedger, sessionKey, this.collectIllustrationLedgerFromInputs());
+                state.settings.illustrationLedger = nextLedger;
+                try {
+                    await dbUtils.saveSetting('illustrationLedger', nextLedger);
+                    if (elements.illustrationLedgerStatus) {
+                        elements.illustrationLedgerStatus.textContent = '保存しました。';
+                        elements.illustrationLedgerStatus.style.color = 'var(--text-success, var(--text-link))';
+                    }
+                    return true;
+                } catch (error) {
+                    if (elements.illustrationLedgerStatus) {
+                        elements.illustrationLedgerStatus.textContent = `保存に失敗しました: ${error}`;
+                        elements.illustrationLedgerStatus.style.color = 'var(--text-error, var(--text-link))';
+                    }
+                    return false;
+                }
             },
             updateReferenceImageSettingsUI() {
                 const refs = illustrationUtils.normalizeIllustrationRefImages(state.settings.illustrationRefImages);
@@ -18428,8 +18773,16 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                         + `\n上限: 文字数 ${debug.historyCharCap > 0 ? debug.historyCharCap : 'なし（0）'}`
                         + `${debug.historyCutByChars ? '\n（上限の文字数で古い方を省略しました）' : ''}\n\n`
                     : '';
+                const sceneNote = debug.usedSceneTemplate
+                    ? `--- シーンプロンプトテンプレート ---\n${debug.sceneTemplate}\n`
+                        + `差し込み（clothing）: ${debug.ledgerClothing || '（空）'}\n`
+                        + `差し込み（situation）: ${debug.ledgerSituation || '（空）'}\n\n`
+                    : '';
+                const unknownNote = Array.isArray(debug.unknownPlaceholders) && debug.unknownPlaceholders.length
+                    ? `--- 未対応プレースホルダ（そのまま残しました）---\n${debug.unknownPlaceholders.join(', ')}\n\n`
+                    : '';
                 elements.comfyDebugOutput.textContent =
-                    `${historyNote}--- 指示テンプレート（{{char}}/{{user}} 置換後）---\n${debug.template}\n\n--- LLM の返文（整形前）---\n${debug.rawReply}\n\n--- 整形後キーワード ---${fallbackNote}\n${debug.processedPrompt}\n\n--- ComfyUI に送った prompt ---\n${debug.finalPrompt || '（画像送信していません）'}`;
+                    `${historyNote}--- 指示テンプレート（{{char}}/{{user}} 置換後）---\n${debug.template}\n\n--- LLM の返文（整形前）---\n${debug.rawReply}\n\n--- 整形後キーワード ---${fallbackNote}\n${debug.processedPrompt}\n\n${sceneNote}${unknownNote}--- ComfyUI に送った prompt ---\n${debug.finalPrompt || '（画像送信していません）'}`;
             },
             updateIllustrationFooterButtons() {
                 if (!elements.illustrationModeToggleBtn) return;
@@ -20314,6 +20667,17 @@ _setupParamSlider(paramId, defaultValue, storageKey) {
                         elements.comfyImagePromptTemplateTextarea.value = DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE;
                     });
                 }
+                if (elements.comfySceneTemplateResetBtn) {
+                    elements.comfySceneTemplateResetBtn.addEventListener('click', () => {
+                        const tabId = uiUtils.currentIllustrationSettingsTab();
+                        elements.comfyScenePromptTemplateTextarea.value = defaultSceneTemplateForEngine(tabId);
+                    });
+                }
+                if (elements.illustrationLedgerSaveBtn) {
+                    elements.illustrationLedgerSaveBtn.addEventListener('click', () => {
+                        uiUtils.saveIllustrationLedgerFromUI();
+                    });
+                }
                 if (elements.comfyShowDebugToggle) {
                     elements.comfyShowDebugToggle.addEventListener('change', () => {
                         state.settings.comfyShowDebug = elements.comfyShowDebugToggle.checked;
@@ -22034,6 +22398,7 @@ helpIcons.forEach(icon => {
                 state.loadedChatUpdatedAt = null;
                 state.currentMessages = [];
                 state.currentChatBaseUrl = null;
+                if (elements.illustrationLedgerPlaceInput) uiUtils.renderIllustrationLedgerInputs();
                 if (state.settings.commonSystemPrompt && state.settings.commonSystemPrompt.trim() !== '') {
                 }
 
@@ -22091,6 +22456,7 @@ helpIcons.forEach(icon => {
                     const chat = await dbUtils.getChat(id);
                     if (chat) {
                         state.currentChatId = chat.id;
+                        if (elements.illustrationLedgerPlaceInput) uiUtils.renderIllustrationLedgerInputs();
                         // このタブが読み込んだ版として記録（以後の保存で他タブの上書きを検知する）
                         state.loadedChatUpdatedAt = typeof chat.updatedAt === 'number' ? chat.updatedAt : null;
                         state.currentMessages = chat.messages?.map(msg => ({
@@ -22585,9 +22951,14 @@ helpIcons.forEach(icon => {
                     throw new Error('画像プロンプトの生成に失敗しました（空の応答）。モデル名またはテンプレートを確認してください。');
                 }
 
-                const characterPrefix = engineSettings.comfyUseCharacterPrefix === false ? '' : engineSettings.comfyCharacterPrefix;
-                const prefix = illustrationUtils.combinePrefixes(engineSettings.comfyPromptPrefix, characterPrefix);
-                const finalPrompt = illustrationUtils.combinePrefixes(prefix, keywords);
+                // 台帳は「使用中セッション」のものだけを使う（無ければ空文字の差し込み）
+                const ledger = illustrationUtils.getLedgerForSession(illustrationUtils.currentSessionLedgerKey());
+                const ledgerNames = {
+                    char: state.settings.aiName || 'char',
+                    user: state.settings.userName || 'user',
+                };
+                const assembled = illustrationUtils.buildFinalImagePrompt(engineSettings, keywords, ledger, ledgerNames);
+                const finalPrompt = assembled.finalPrompt;
                 const negativePrompt = illustrationUtils.combinePrefixes(engineSettings.comfyNegativePrompt, '');
 
                 illustrationUtils.lastDebug = {
@@ -22601,6 +22972,11 @@ helpIcons.forEach(icon => {
                     processedPrompt: keywords,
                     fellBack: processed.fellBack,
                     finalPrompt: finalPrompt,
+                    sceneTemplate: assembled.sceneTemplate,
+                    usedSceneTemplate: assembled.usedSceneTemplate,
+                    unknownPlaceholders: assembled.unknownPlaceholders,
+                    ledgerClothing: assembled.clothing,
+                    ledgerSituation: assembled.situation,
                 };
                 uiUtils.updateComfyDebugOutput();
 
@@ -25115,6 +25491,15 @@ newSettings.footerTapScrollToBottom = elements.footerTapScrollToBottomToggle.che
                 newSettings.illustrationHistoryCharCap = Math.round(
                     getComfyNumber(elements.comfyHistoryCharCapInput, DEFAULT_ILLUSTRATION_HISTORY_CHAR_CAP, 0, Number.MAX_SAFE_INTEGER)
                 );
+                // A4: 台帳の入力欄は現在のセッションへ書き戻す（他セッションの台帳はそのまま残す）
+                const ledgerSessionKeyForSave = illustrationUtils.currentSessionLedgerKey();
+                if (ledgerSessionKeyForSave && elements.illustrationLedgerPlaceInput) {
+                    newSettings.illustrationLedger = illustrationUtils.setLedgerForSession(
+                        state.settings.illustrationLedger,
+                        ledgerSessionKeyForSave,
+                        uiUtils.collectIllustrationLedgerFromInputs()
+                    );
+                }
                 newSettings.comfyShowDebug = elements.comfyShowDebugToggle.checked;
                 newSettings.comfyMinimalPromptProcessing = elements.comfyMinimalProcessingToggle.checked;
                 newSettings.comfyEditPromptBeforeSend = elements.comfyEditPromptToggle.checked;
