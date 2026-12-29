@@ -2272,6 +2272,70 @@ body.turf-mode {
             background-color: #5f5f5f;
         }
 
+        /* 挿絵生成の使用中エンジン切替（フッター） */
+        .footer-engine-select {
+            height: 40px;
+            max-width: 112px;
+            padding: 0 6px;
+            font-size: 12px;
+            font-weight: bold;
+            flex-shrink: 0;
+            background-color: var(--bg-button-action);
+            color: var(--text-light);
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .footer-engine-select:hover:not(:disabled) {
+            background-color: var(--bg-button-action-hover);
+        }
+
+        /* 挿絵設定のエンジン別タブ */
+        .illustration-engine-tabs {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin: 14px 0 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-tertiary);
+        }
+
+        .illustration-engine-tab {
+            padding: 6px 12px;
+            font-size: 13px;
+            font-weight: bold;
+            border-radius: 5px 5px 0 0;
+            border: 1px solid var(--border-tertiary);
+            background-color: var(--bg-secondary);
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        .illustration-engine-tab:hover {
+            color: var(--text-primary);
+        }
+
+        .illustration-engine-tab.active {
+            background-color: var(--bg-button-action);
+            border-color: var(--bg-button-action);
+            color: var(--text-light);
+        }
+
+        .illustration-engine-tab:focus-visible {
+            outline: 2px solid var(--text-link);
+            outline-offset: 2px;
+        }
+
+        .illustration-engine-stub {
+            padding: 16px;
+            border: 1px dashed var(--border-secondary);
+            border-radius: 5px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
         .footer-action-button .tts-megaphone-icon {
             width: 20px;
             height: 20px;
@@ -5468,6 +5532,13 @@ font-size: 1.142em !important;
                 <button id="paste-to-input-btn" title="入力欄に貼り付け" class="footer-action-button">貼</button>
                 <button id="illustration-mode-toggle-btn" title="挿絵生成: 自動 / 手動 の切替"
                     class="footer-action-button mode-toggle-button hidden">絵:自動</button>
+                <select id="illustration-engine-select" class="footer-engine-select hidden"
+                    aria-label="挿絵生成に使うエンジン" title="挿絵生成に使うエンジン">
+                    <option value="anima">Anima</option>
+                    <option value="krea2">Krea2</option>
+                    <option value="moss">Moss</option>
+                    <option value="h3">MiniMax H3</option>
+                </select>
                 <button id="illustration-generate-last-btn" title="直前の応答から挿絵を生成" class="footer-action-button hidden">絵</button>
                 <button id="tts-mode-toggle-btn" title="読み上げ: 自動 / 手動 の切替"
                     class="footer-action-button mode-toggle-button hidden" aria-label="読み上げ: 自動 / 手動 の切替">
@@ -8141,6 +8212,13 @@ font-size: 1.142em !important;
                         <button id="comfy-connection-test-btn" class="settings-action-button" style="font-size: 12px;">接続確認＆モデル一覧取得</button>
                         <span id="comfy-connection-status" style="font-size: 12px; margin-left: 8px; color: var(--text-secondary);"></span>
 
+                        <div id="illustration-engine-tabs" class="illustration-engine-tabs" role="tablist" aria-label="挿絵生成エンジン設定">
+                            <button type="button" class="illustration-engine-tab" role="tab" data-engine-id="anima" aria-selected="true">Anima</button>
+                            <button type="button" class="illustration-engine-tab" role="tab" data-engine-id="krea2" aria-selected="false">Krea2</button>
+                            <button type="button" class="illustration-engine-tab" role="tab" data-engine-id="moss" aria-selected="false">Moss</button>
+                            <button type="button" class="illustration-engine-tab" role="tab" data-engine-id="h3" aria-selected="false">MiniMax H3</button>
+                        </div>
+                        <div id="illustration-engine-panel" role="tabpanel">
                         <label style="margin-top: 15px;">ワークフロー一覧:</label>
                         <div id="comfy-workflow-list" class="api-keys-list" style="margin-top: 5px; margin-bottom: 10px;"></div>
                         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
@@ -8216,32 +8294,8 @@ font-size: 1.142em !important;
                                     ※ 本編のチャット履歴を文脈にしたうえで、この指示文でクラウドLLMに挿絵用の文を書かせます。その文はチャットには残さず、画像生成だけに使います。
                                 </p>
                                 <button id="comfy-template-reset-btn" class="settings-action-button" style="font-size: 12px;">既定に戻す</button>
-                                <hr style="margin: 12px 0; border-top: 1px dashed var(--border-secondary);">
-                            <div style="margin-bottom: 6px;">
-                                <label for="comfy-history-char-cap">挿絵生成の推論に使う履歴の上限(文字数):</label>
-                                <input type="number" id="comfy-history-char-cap" min="0" step="1000" placeholder="例:0" aria-label="挿絵生成の推論に使う履歴の上限(文字数)" style="width: 90px; margin-left: 6px;">
                             </div>
-                            <p style="font-size: 11px; color: var(--text-secondary); margin-top: -2px; margin-bottom: 10px;">
-                                ※ 設定値0でチャット履歴全てを画像生成の推論に使います。（通常チャット1回と同じ消費トークン）<br>
-                                ※ 画像再生成時はプロンプトを使いまわしますのでノーコストです。
-                            </p>
-                            <label class="checkbox-label">
-                                <input type="checkbox" id="comfy-edit-prompt-toggle">
-                                画像プロンプトを送信前に編集する
-                            </label>
-                            <p style="font-size: 11px; color: var(--text-secondary); margin-top: -5px; margin-bottom: 8px;">
-                                ※ オンにしたときだけ、初回の挿絵プロンプト生成後に ComfyUI へ送る前へ文章を編集できます。キャンセルした場合は送しません。
-                            </p>
-                            <label class="checkbox-label">
-                                <input type="checkbox" id="comfy-minimal-processing-toggle">
-                                返文の整形を最小限にする（日本語のまま ComfyUI へ渡す）
-                            </label>
-                            <p style="font-size: 11px; color: var(--text-secondary); margin-top: -5px; margin-bottom: 0;">
-                                ※ オフ（既定）は SillyTavern と同じ厳格な整形で、英数字と記号以外は除去します。<br>
-                                ※ 厳格な整形で空になった場合は、自動的に最小限の整形へ切り替えます。
-                            </p>
-                        </div>
-                    </details>
+                        </details>
 
                     <details open style="margin-top: 10px; border: 1px solid var(--border-tertiary); border-radius: 5px;">
                         <summary style="cursor: pointer; font-size: 13px; padding: 8px; font-weight: bold; color: var(--text-secondary);">
@@ -8348,6 +8402,41 @@ font-size: 1.142em !important;
                                     ※ rgthree の Power Lora Loader を使ったワークフローを自分で追加するときは、各スロットに <code>%loraN%</code> と <code>%lora_strN%</code> を書いてください（ComfyUI の画面では入力できないので、API形式でエクスポート後に JSON を編集します）。<b>プレースホルダの無いスロットには触らず</b>、ワークフローに書かれた LoRA 名と強度がそのまま送られます。設定画面でもそのスロットは選べなくなり、理由が行に表示されます。<br>
                                     ※ <b>ComfyUI 標準の LoraLoader ノードを複数使うワークフロー</b>では、ノードは ID の若い順に LoRA1〜4 へ対応します。<b>使わないスロット</b>で一覧にファイルがあるときは、ノードの形は変えず、一覧の先頭の実在ファイル名と強度 0 を入れます。標準 LoraLoader は両方の強度が 0 ならファイルを読まず素通しし、<code>LoraLoaderModelOnly</code> は <code>strength_model</code> が 0 なら同じです（rgthree の Power Lora Loader を使うワークフローでは、使わないスロットは <code>on: false</code> になるだけで、ノードの形も強度も変えません）。<br>
                                     ※ <b>標準の LoraLoader ノードを複数使うワークフロー</b>で、<b>使わないスロット</b>の loras フォルダが空のときは空文字を送りません。その LoraLoader ノードだけを外して <code>model</code> と <code>clip</code> を受け先へ直結し、ワークフロー全体は書き換えません。
+                                </p>
+                            </div>
+                        </details>
+                        </div>
+                        <div id="illustration-engine-placeholder" class="illustration-engine-stub hidden" role="tabpanel">
+                            MiniMax H3（動画エンジン）は Phase B で実装します。
+                        </div>
+
+                        <details style="margin-top: 15px; border: 1px solid var(--border-tertiary); border-radius: 5px;">
+                            <summary style="cursor: pointer; font-size: 13px; padding: 8px; font-weight: bold; color: var(--text-secondary);">
+                                共通設定（全エンジン共通の生成設定）
+                            </summary>
+                            <div style="padding: 10px; padding-top: 5px;">
+                                <div style="margin-bottom: 6px;">
+                                    <label for="comfy-history-char-cap">挿絵生成の推論に使う履歴の上限(文字数):</label>
+                                    <input type="number" id="comfy-history-char-cap" min="0" step="1000" placeholder="例:0" aria-label="挿絵生成の推論に使う履歴の上限(文字数)" style="width: 90px; margin-left: 6px;">
+                                </div>
+                                <p style="font-size: 11px; color: var(--text-secondary); margin-top: -2px; margin-bottom: 10px;">
+                                    ※ 設定値0でチャット履歴全てを画像生成の推論に使います。（通常チャット1回と同じ消費トークン）<br>
+                                    ※ 画像再生成時はプロンプトを使いまわしますのでノーコストです。
+                                </p>
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="comfy-edit-prompt-toggle">
+                                    画像プロンプトを送信前に編集する
+                                </label>
+                                <p style="font-size: 11px; color: var(--text-secondary); margin-top: -5px; margin-bottom: 8px;">
+                                    ※ オンにしたときだけ、初回の挿絵プロンプト生成後に ComfyUI へ送る前へ文章を編集できます。キャンセルした場合は送しません。
+                                </p>
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="comfy-minimal-processing-toggle">
+                                    返文の整形を最小限にする（日本語のまま ComfyUI へ渡す）
+                                </label>
+                                <p style="font-size: 11px; color: var(--text-secondary); margin-top: -5px; margin-bottom: 0;">
+                                    ※ オフ（既定）は SillyTavern と同じ厳格な整形で、英数字と記号以外は除去します。<br>
+                                    ※ 厳格な整形で空になった場合は、自動的に最小限の整形へ切り替えます。
                                 </p>
                             </div>
                         </details>
@@ -9005,6 +9094,178 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             for (let i = 0; i < DEFAULT_COMFY_LORA_SLOTS; i++) slots.push({ name: '', strength: 1 });
             return slots;
         };
+        // ── 挿絵生成のエンジン別状態（A1）────────────────────────
+        // 画像エンジン（anima / krea2 / moss）と動画エンジン（h3）をタブで分ける。
+        // h3 は Phase B で実装するため、ここでは状態の枠だけを持つ。
+        const ILLUSTRATION_ENGINES = [
+            { id: 'anima', label: 'Anima' },
+            { id: 'krea2', label: 'Krea2' },
+            { id: 'moss', label: 'Moss' },
+            { id: 'h3', label: 'MiniMax H3' },
+        ];
+        const ILLUSTRATION_ENGINE_IDS = ILLUSTRATION_ENGINES.map(engine => engine.id);
+        const DEFAULT_ILLUSTRATION_ENGINE = 'anima';
+        const DEFAULT_ILLUSTRATION_PROMPT_PREFIX = 'masterpiece, best quality, score_7';
+        const DEFAULT_ILLUSTRATION_NEGATIVE_PROMPT = 'worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration';
+        // エンジンごとに保持する旧 comfy* キー（共有設定は含めない）
+        const ILLUSTRATION_ENGINE_STATE_KEYS = [
+            'comfyWorkflows', 'comfyActiveWorkflowId', 'comfyCustomPlaceholders',
+            'comfyPromptPrefix', 'comfyCharacterPrefix', 'comfyUseCharacterPrefix',
+            'comfyNegativePrompt', 'comfyImagePromptTemplate',
+            'comfyModel', 'comfyVae', 'comfyTextEncoder', 'comfySampler', 'comfyScheduler',
+            'comfyResolutionPreset', 'comfyWidth', 'comfyHeight', 'comfySteps', 'comfyCfg',
+            'comfyDenoise', 'comfyClipSkip', 'comfySeed', 'comfyTimeoutMs', 'comfyPollIntervalMs',
+            'comfyMaxImageEdge', 'comfyMaxImageBytes', 'comfyLoras', 'comfyLoraMemory',
+        ];
+        const normalizeWorkflowListPure = (rawList, activeId) => {
+            const list = [];
+            const usedIds = [];
+            const usedNames = [];
+            (Array.isArray(rawList) ? rawList : []).forEach((item, index) => {
+                if (!item || typeof item !== 'object' || typeof item.json !== 'string') return;
+                let id = (typeof item.id === 'string' && item.id) ? item.id : ('wf-' + (index + 1));
+                while (usedIds.includes(id)) id = id + '-2';
+                let name = (typeof item.name === 'string' && item.name.trim())
+                    ? item.name.trim()
+                    : ('ワークフロー ' + (list.length + 1));
+                while (usedNames.includes(name)) name = name + ' (2)';
+                usedIds.push(id);
+                usedNames.push(name);
+                list.push({ id: id, name: name, json: item.json });
+            });
+            let active = (typeof activeId === 'string') ? activeId : '';
+            if (!list.some(workflow => workflow.id === active)) active = list.length ? list[0].id : '';
+            return { list: list, activeId: active };
+        };
+        const sanitizeLoraSlotsPure = (rawSlots) => buildDefaultComfyLoraSlots().map((slot, index) => {
+            const saved = Array.isArray(rawSlots) ? rawSlots[index] : null;
+            if (!saved || typeof saved !== 'object') return slot;
+            return {
+                name: typeof saved.name === 'string' ? saved.name : '',
+                strength: Number.isFinite(Number(saved.strength)) ? Number(saved.strength) : 1,
+            };
+        });
+        // 1 エンジン分の状態を作る。source に旧 comfy* の単一式を渡せば複写にも使える
+        const createIllustrationEngineState = (options = {}) => {
+            const source = options.source && typeof options.source === 'object' ? options.source : {};
+            const has = (key) => Object.prototype.hasOwnProperty.call(source, key);
+            const pick = (key, fallback) => (has(key) && source[key] !== undefined && source[key] !== null ? source[key] : fallback);
+            const defaultWorkflows = options.defaultWorkflows === true;
+            const rawWorkflows = has('comfyWorkflows')
+                ? source.comfyWorkflows
+                : (defaultWorkflows ? buildDefaultComfyWorkflows() : []);
+            const rawActive = has('comfyActiveWorkflowId')
+                ? source.comfyActiveWorkflowId
+                : (defaultWorkflows ? ANIMA_WORKFLOW_TURBO_ID : '');
+            const workflows = normalizeWorkflowListPure(rawWorkflows, rawActive);
+            const numberValue = (key, fallback) => {
+                const value = Number(pick(key, fallback));
+                return Number.isFinite(value) ? value : fallback;
+            };
+            const stringValue = (key, fallback) => {
+                const value = pick(key, fallback);
+                return typeof value === 'string' ? value : fallback;
+            };
+            const placeholdersRaw = pick('comfyCustomPlaceholders', []);
+            const placeholders = Array.isArray(placeholdersRaw) ? placeholdersRaw
+                .filter(row => row && typeof row === 'object')
+                .map(row => ({
+                    find: typeof row.find === 'string' ? row.find : '',
+                    replace: typeof row.replace === 'string' ? row.replace : '',
+                })) : [];
+            const loraMemoryRaw = pick('comfyLoraMemory', {});
+            const loraMemory = (loraMemoryRaw && typeof loraMemoryRaw === 'object' && !Array.isArray(loraMemoryRaw))
+                ? JSON.parse(JSON.stringify(loraMemoryRaw)) : {};
+            const loraRaw = pick('comfyLoras', []);
+            return {
+                comfyWorkflows: workflows.list,
+                comfyActiveWorkflowId: workflows.activeId,
+                comfyCustomPlaceholders: placeholders,
+                comfyPromptPrefix: stringValue('comfyPromptPrefix', DEFAULT_ILLUSTRATION_PROMPT_PREFIX),
+                comfyCharacterPrefix: stringValue('comfyCharacterPrefix', ''),
+                comfyUseCharacterPrefix: pick('comfyUseCharacterPrefix', true) !== false,
+                comfyNegativePrompt: stringValue('comfyNegativePrompt', DEFAULT_ILLUSTRATION_NEGATIVE_PROMPT),
+                comfyImagePromptTemplate: stringValue('comfyImagePromptTemplate', DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE),
+                comfyModel: stringValue('comfyModel', ''),
+                comfyVae: stringValue('comfyVae', ''),
+                comfyTextEncoder: stringValue('comfyTextEncoder', ''),
+                comfySampler: stringValue('comfySampler', DEFAULT_COMFY_SAMPLER),
+                comfyScheduler: stringValue('comfyScheduler', DEFAULT_COMFY_SCHEDULER),
+                comfyResolutionPreset: stringValue('comfyResolutionPreset', DEFAULT_COMFY_RESOLUTION_PRESET),
+                comfyWidth: numberValue('comfyWidth', DEFAULT_COMFY_WIDTH),
+                comfyHeight: numberValue('comfyHeight', DEFAULT_COMFY_HEIGHT),
+                comfySteps: numberValue('comfySteps', DEFAULT_COMFY_STEPS),
+                comfyCfg: numberValue('comfyCfg', DEFAULT_COMFY_CFG),
+                comfyDenoise: numberValue('comfyDenoise', DEFAULT_COMFY_DENOISE),
+                comfyClipSkip: numberValue('comfyClipSkip', DEFAULT_COMFY_CLIP_SKIP),
+                comfySeed: numberValue('comfySeed', -1),
+                comfyTimeoutMs: numberValue('comfyTimeoutMs', DEFAULT_COMFY_TIMEOUT_MS),
+                comfyPollIntervalMs: numberValue('comfyPollIntervalMs', DEFAULT_COMFY_POLL_INTERVAL_MS),
+                comfyMaxImageEdge: numberValue('comfyMaxImageEdge', DEFAULT_COMFY_MAX_IMAGE_EDGE),
+                comfyMaxImageBytes: numberValue('comfyMaxImageBytes', DEFAULT_COMFY_MAX_IMAGE_BYTES),
+                comfyLoras: sanitizeLoraSlotsPure(loraRaw),
+                comfyLoraMemory: loraMemory,
+            };
+        };
+        const buildDefaultIllustrationEngines = () => {
+            const engines = {};
+            ILLUSTRATION_ENGINE_IDS.forEach(id => {
+                // 同梱の規定ワークフローは anima の初期ワークフローだけに置く
+                engines[id] = createIllustrationEngineState({ defaultWorkflows: id === DEFAULT_ILLUSTRATION_ENGINE });
+            });
+            return engines;
+        };
+        // 保存済みのエンジン別状態を読み込むときの自己修復
+        const normalizeIllustrationEnginesMap = (rawEngines) => {
+            const saved = (rawEngines && typeof rawEngines === 'object' && !Array.isArray(rawEngines)) ? rawEngines : {};
+            const engines = {};
+            ILLUSTRATION_ENGINE_IDS.forEach(id => {
+                const raw = saved[id];
+                if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+                    engines[id] = createIllustrationEngineState({ source: raw, defaultWorkflows: false });
+                    // 編集されていない旧い同梱ワークフロー 1 件だけなら同梱 2 件へ置き換える（従来の移行と同じ）
+                    if (engines[id].comfyWorkflows.length === 1
+                        && isUntouchedLegacyDefaultWorkflow(engines[id].comfyWorkflows[0])) {
+                        engines[id].comfyWorkflows = buildDefaultComfyWorkflows();
+                        engines[id].comfyActiveWorkflowId = ANIMA_WORKFLOW_TURBO_ID;
+                    }
+                    // anima だけは一覧が空でも同梱ワークフローを戻す（従来の挙動を維持）
+                    if (id === DEFAULT_ILLUSTRATION_ENGINE && engines[id].comfyWorkflows.length === 0) {
+                        engines[id].comfyWorkflows = buildDefaultComfyWorkflows();
+                        engines[id].comfyActiveWorkflowId = ANIMA_WORKFLOW_TURBO_ID;
+                    }
+                    if (engines[id].comfyWorkflows.length === 0) engines[id].comfyActiveWorkflowId = '';
+                } else {
+                    engines[id] = createIllustrationEngineState({ defaultWorkflows: id === DEFAULT_ILLUSTRATION_ENGINE });
+                }
+            });
+            return engines;
+        };
+        // 旧形式（comfy* の単一式）を全エンジンへ複写して初期化する。元の値は書き換えない
+        const migrateLegacyIllustrationEngines = (legacySource) => {
+            const source = legacySource && typeof legacySource === 'object' ? legacySource : {};
+            let workflows = Array.isArray(source.comfyWorkflows) ? source.comfyWorkflows : null;
+            const legacySingle = typeof source.comfyWorkflow === 'string' ? source.comfyWorkflow.trim() : '';
+            if ((!workflows || workflows.length === 0) && legacySingle) {
+                workflows = [{ id: 'wf-migrated-' + Date.now(), name: '移行されたワークフロー', json: legacySingle }];
+            }
+            if (!workflows || workflows.length === 0) workflows = buildDefaultComfyWorkflows();
+            if (workflows.length === 1 && isUntouchedLegacyDefaultWorkflow(workflows[0])) {
+                workflows = buildDefaultComfyWorkflows();
+            }
+            const activeId = source.comfyActiveWorkflowId;
+            const engines = {};
+            ILLUSTRATION_ENGINE_IDS.forEach(id => {
+                engines[id] = createIllustrationEngineState({
+                    source: Object.assign({}, source, {
+                        comfyWorkflows: workflows,
+                        comfyActiveWorkflowId: activeId,
+                    }),
+                    defaultWorkflows: false,
+                });
+            });
+            return engines;
+        };
         // ▲ ここまで ▲
         const DEFAULT_ICON_NAME_FONT_SIZE = 10;
         const DEFAULT_ICON_NAME_OFFSET_Y = -10;
@@ -9415,9 +9676,13 @@ elevationHoverOption: document.getElementById('elevation-hover-option'),
             pasteToInputBtn: document.getElementById('paste-to-input-btn'),
             // ▼ 挿絵生成 ▼
             illustrationModeToggleBtn: document.getElementById('illustration-mode-toggle-btn'),
+            illustrationEngineSelect: document.getElementById('illustration-engine-select'),
             illustrationGenerateLastBtn: document.getElementById('illustration-generate-last-btn'),
             illustrationEnabledToggle: document.getElementById('illustration-enabled-toggle'),
             illustrationModeSelect: document.getElementById('illustration-mode-select'),
+            illustrationEngineTabs: document.getElementById('illustration-engine-tabs'),
+            illustrationEnginePanel: document.getElementById('illustration-engine-panel'),
+            illustrationEnginePlaceholder: document.getElementById('illustration-engine-placeholder'),
             comfyBaseUrlInput: document.getElementById('comfy-base-url'),
             // ▼ 読み上げ（TTS）▼
             ttsModeToggleBtn: document.getElementById('tts-mode-toggle-btn'),
@@ -9724,6 +9989,10 @@ geminiIncludeThoughts: false,
                 // ▼ 挿絵生成（ComfyUI）▼ 個人URL・実ワークフローは既定にしない
                 illustrationEnabled: false,
                 illustrationMode: 'auto', // 'auto' = 応答完了直後 / 'manual' = 手動のみ
+                // A1: エンジン別状態と、生成に使う使用中エンジン・設定画面のタブ（別々に保持する）
+                illustrationActiveEngine: DEFAULT_ILLUSTRATION_ENGINE,
+                illustrationSettingsTab: DEFAULT_ILLUSTRATION_ENGINE,
+                illustrationEngines: buildDefaultIllustrationEngines(),
                 comfyBaseUrl: DEFAULT_COMFY_BASE_URL,
                 // 複数ワークフロー管理（旧 comfyWorkflow 単一文字列からは loadSettings で移行する）
                 // 初期値は同梱の Anima 用 2 件。自分で登録すれば上書きできる
@@ -10486,49 +10755,39 @@ const dbUtils = {
                                 state.settings.activeProofreadingConfigId = oldConfig.id;
                             }
 
-                            // ── 挿絵生成: 単一ワークフロー文字列 → 名前付き一覧 ──
-                            const normalizedWorkflows = illustrationUtils.normalizeWorkflowList(
-                                loadedSettings.comfyWorkflows, loadedSettings.comfyActiveWorkflowId);
-                            state.settings.comfyWorkflows = normalizedWorkflows.list;
-                            state.settings.comfyActiveWorkflowId = normalizedWorkflows.activeId;
-                            const legacyWorkflow = typeof loadedSettings.comfyWorkflow === 'string'
-                                ? loadedSettings.comfyWorkflow.trim() : '';
-                            if (legacyWorkflow && state.settings.comfyWorkflows.length === 0) {
-                                const migratedId = 'wf-' + Date.now();
-                                state.settings.comfyWorkflows = [{ id: migratedId, name: '移行されたワークフロー', json: legacyWorkflow }];
-                                state.settings.comfyActiveWorkflowId = migratedId;
+                            // ── 挿絵生成: エンジン別状態（anima / krea2 / moss / h3）──
+                            // 新形式（illustrationEngines）があればそれを正とし、旧形式（comfy* の単一式）しか
+                            // 無ければ旧値を全エンジンへ複写して移行する。旧キーは読み取り専用として残す。
+                            const hasEngineMap = loadedSettings.illustrationEngines
+                                && typeof loadedSettings.illustrationEngines === 'object'
+                                && !Array.isArray(loadedSettings.illustrationEngines)
+                                && Object.keys(loadedSettings.illustrationEngines).length > 0;
+                            const hasLegacyIllustrationKeys = ILLUSTRATION_ENGINE_STATE_KEYS.some(key =>
+                                Object.prototype.hasOwnProperty.call(loadedSettings, key))
+                                || Object.prototype.hasOwnProperty.call(loadedSettings, 'comfyWorkflow');
+                            if (hasEngineMap) {
+                                state.settings.illustrationEngines = normalizeIllustrationEnginesMap(loadedSettings.illustrationEngines);
+                            } else if (hasLegacyIllustrationKeys) {
+                                const legacySource = {};
+                                ILLUSTRATION_ENGINE_STATE_KEYS.forEach(key => {
+                                    legacySource[key] = Object.prototype.hasOwnProperty.call(loadedSettings, key)
+                                        ? loadedSettings[key]
+                                        : defaultSettings[key];
+                                });
+                                if (Object.prototype.hasOwnProperty.call(loadedSettings, 'comfyWorkflow')) {
+                                    legacySource.comfyWorkflow = loadedSettings.comfyWorkflow;
+                                }
+                                state.settings.illustrationEngines = migrateLegacyIllustrationEngines(legacySource);
+                            } else {
+                                state.settings.illustrationEngines = buildDefaultIllustrationEngines();
                             }
-                            // 編集されていない旧い同梱ワークフロー 1 件だけなら、同梱の Anima 用 2 件へ置き換える
-                            // （自分で追加・編集した人は対象外）
-                            if (state.settings.comfyWorkflows.length === 1
-                                && isUntouchedLegacyDefaultWorkflow(state.settings.comfyWorkflows[0])) {
-                                state.settings.comfyWorkflows = buildDefaultComfyWorkflows();
-                                state.settings.comfyActiveWorkflowId = ANIMA_WORKFLOW_TURBO_ID;
-                            }
-                            // 1 件も無い場合は同梱の規定ワークフローを置く（消した人にも再生成できる状態を返す）
-                            if (state.settings.comfyWorkflows.length === 0) {
-                                state.settings.comfyWorkflows = buildDefaultComfyWorkflows();
-                                state.settings.comfyActiveWorkflowId = state.settings.comfyWorkflows[0].id;
-                            }
-                            if (!Array.isArray(state.settings.comfyCustomPlaceholders)) {
-                                state.settings.comfyCustomPlaceholders = [];
-                            }
-                            // LoRA スロットは常に 4 個そろえる
-                            const loraSlots = Array.isArray(state.settings.comfyLoras) ? state.settings.comfyLoras : [];
-                            state.settings.comfyLoras = buildDefaultComfyLoraSlots().map((slot, index) => {
-                                const saved = loraSlots[index];
-                                if (!saved || typeof saved !== 'object') return slot;
-                                return {
-                                    name: typeof saved.name === 'string' ? saved.name : '',
-                                    strength: Number.isFinite(Number(saved.strength)) ? Number(saved.strength) : 1,
-                                };
-                            });
-                            // LoRA の記憶はワークフロー id ごとのオブジェクト。壊れていれば空にする
-                            // （読み込み直後は同期しないため、前に選んでいた LoRA はそのまま残る）
-                            const rawLoraMemory = state.settings.comfyLoraMemory;
-                            state.settings.comfyLoraMemory =
-                                (rawLoraMemory && typeof rawLoraMemory === 'object' && !Array.isArray(rawLoraMemory))
-                                    ? rawLoraMemory : {};
+                            // 使用中エンジン（生成経路）と設定画面のタブは別々に保持する
+                            const requestedActiveEngine = loadedSettings.illustrationActiveEngine || state.settings.illustrationActiveEngine;
+                            state.settings.illustrationActiveEngine = ILLUSTRATION_ENGINE_IDS.includes(requestedActiveEngine)
+                                ? requestedActiveEngine : DEFAULT_ILLUSTRATION_ENGINE;
+                            const requestedSettingsTab = loadedSettings.illustrationSettingsTab || state.settings.illustrationSettingsTab;
+                            state.settings.illustrationSettingsTab = ILLUSTRATION_ENGINE_IDS.includes(requestedSettingsTab)
+                                ? requestedSettingsTab : state.settings.illustrationActiveEngine;
 
                             resolve(state.settings);
                         };
@@ -10820,6 +11079,32 @@ const dbUtils = {
         const illustrationUtils = {
             lastDebug: null,
 
+            // 生成経路が使う「使用中エンジン」の設定。エンジン別状態が未導入の環境
+            // （単体テストの state.settings 直書き）では従来どおり state.settings を返す
+            settings() {
+                const engines = state.settings && state.settings.illustrationEngines;
+                if (engines && typeof engines === 'object' && !Array.isArray(engines)) {
+                    const activeId = state.settings.illustrationActiveEngine;
+                    if (activeId && engines[activeId]) return engines[activeId];
+                    if (engines.anima) return engines.anima;
+                    const firstKey = Object.keys(engines).find(key => engines[key] && typeof engines[key] === 'object');
+                    if (firstKey) return engines[firstKey];
+                }
+                return state.settings;
+            },
+
+            activeEngineId() {
+                const engines = state.settings && state.settings.illustrationEngines;
+                if (engines && typeof engines === 'object' && !Array.isArray(engines)) {
+                    const activeId = state.settings.illustrationActiveEngine;
+                    if (activeId && engines[activeId]) return activeId;
+                    if (engines.anima) return 'anima';
+                    const firstKey = Object.keys(engines).find(key => engines[key] && typeof engines[key] === 'object');
+                    if (firstKey) return firstKey;
+                }
+                return 'anima';
+            },
+
             // 1応答につき複数枚持てる。古いものは消えず、viewIndex が表示中。
             // 旧形式（imageDataUrl を直に持っていた頃）は images へ寄り込み直す。
             normalizeIllustration(illustration) {
@@ -10989,8 +11274,8 @@ const dbUtils = {
 
             // 設定の値 → ワークフローへ差し込むトークン値。
             // prompt / negative_prompt / アバターは合成後なのでここでは入れない。
-            buildTokenValues() {
-                const s = state.settings;
+            buildTokenValues(settingsOverride) {
+                const s = settingsOverride || this.settings();
                 const seed = (typeof s.comfySeed === 'number' && s.comfySeed >= 0)
                     ? s.comfySeed
                     : Math.round(Math.random() * Number.MAX_SAFE_INTEGER);
@@ -11020,7 +11305,7 @@ const dbUtils = {
                 // LoRA トークンはワークフローに含まれている場合だけ効く（含まなければ使われない）。
                 // 実際のノードへの差し込みは applyLoraNodes が行う。
                 for (let slotIndex = 0; slotIndex < this.LORA_SLOT_COUNT; slotIndex++) {
-                    const slot = this.loraSlotConfig(slotIndex);
+                    const slot = this.loraSlotConfig(slotIndex, s);
                     values['lora' + (slotIndex + 1)] = slot.name;
                     values['lora_str' + (slotIndex + 1)] = slot.name ? slot.strength : 0;
                 }
@@ -11036,8 +11321,8 @@ const dbUtils = {
 
             // LLM を呼ぶ前に通す関門。prompt / negative_prompt 以外を差し込み、
             // 未対応のプレースホルダが残っているなら名前を挙げて中断する（トークンを無駄にしない）。
-            prepareWorkflow(nodeObject) {
-                const built = this.buildTokenValues();
+            prepareWorkflow(nodeObject, settingsOverride) {
+                const built = this.buildTokenValues(settingsOverride);
                 const applied = this.substituteTokens(nodeObject, built.values);
                 const unresolved = applied.unresolved.filter(token => !this.deferredTokens().includes(token));
                 if (unresolved.length) {
@@ -11076,16 +11361,16 @@ const dbUtils = {
             },
 
             // 検証ボタン・編集画面用。ワークフロー文字列からトークンの検出と解決可否をまとめて返す
-            analyzeWorkflow(jsonText) {
+            analyzeWorkflow(jsonText, settingsOverride) {
                 const parsed = this.parseWorkflow(jsonText);
                 if (!parsed.ok) return parsed;
-                const values = this.buildTokenValues().values;
+                const values = this.buildTokenValues(settingsOverride).values;
                 const deferred = this.deferredTokens();
                 const rows = this.findPlaceholders(jsonText).map(token => ({
                     token: token,
                     resolved: deferred.includes(token) || Object.prototype.hasOwnProperty.call(values, token),
                 }));
-                const prepared = this.prepareWorkflow(parsed.object);
+                const prepared = this.prepareWorkflow(parsed.object, settingsOverride);
                 return {
                     ok: true,
                     nodeCount: parsed.nodeCount,
@@ -11118,9 +11403,10 @@ const dbUtils = {
             },
 
             // 送信用・編集中のワークフロー 1 件
-            activeWorkflow() {
-                const list = Array.isArray(state.settings.comfyWorkflows) ? state.settings.comfyWorkflows : [];
-                const activeId = state.settings.comfyActiveWorkflowId;
+            activeWorkflow(settingsOverride) {
+                const s = settingsOverride || this.settings();
+                const list = Array.isArray(s.comfyWorkflows) ? s.comfyWorkflows : [];
+                const activeId = s.comfyActiveWorkflowId;
                 return list.find(workflow => workflow.id === activeId) || null;
             },
 
@@ -11347,8 +11633,9 @@ const dbUtils = {
                 }).length;
             },
 
-            loraSlotConfig(index) {
-                const list = Array.isArray(state.settings.comfyLoras) ? state.settings.comfyLoras : [];
+            loraSlotConfig(index, settingsOverride) {
+                const s = settingsOverride || this.settings();
+                const list = Array.isArray(s.comfyLoras) ? s.comfyLoras : [];
                 const slot = list[index] || {};
                 const name = typeof slot.name === 'string' ? slot.name.trim() : '';
                 const strength = Number.isFinite(Number(slot.strength)) ? Number(slot.strength) : 1;
@@ -11722,9 +12009,33 @@ const dbUtils = {
             objectInfoCache: null, // { base, fetchedAt, data }
             choices: null, // { models, vaes, textEncoders, samplers, schedulers, missing }
 
+            // 設定画面で編集中のエンジン（タブ）の設定オブジェクト。
+            // 生成経路は illustrationUtils.settings()（使用中エンジン）を見るのと分けている
+            editorSettings() {
+                const engines = state.settings.illustrationEngines;
+                if (engines && typeof engines === 'object' && !Array.isArray(engines)) {
+                    const tab = state.settings.illustrationSettingsTab;
+                    if (engines[tab]) return engines[tab];
+                    const active = state.settings.illustrationActiveEngine;
+                    if (engines[active]) return engines[active];
+                    if (engines[DEFAULT_ILLUSTRATION_ENGINE]) return engines[DEFAULT_ILLUSTRATION_ENGINE];
+                }
+                return state.settings;
+            },
+
+            async persistEngineState() {
+                if (state.settings.illustrationEngines) {
+                    await dbUtils.saveSetting('illustrationEngines', state.settings.illustrationEngines);
+                    return;
+                }
+                await dbUtils.saveSetting('comfyWorkflows', state.settings.comfyWorkflows);
+                await dbUtils.saveSetting('comfyActiveWorkflowId', state.settings.comfyActiveWorkflowId);
+            },
+
             // ── ワークフロー一覧 ────────────────────────────────
             getList() {
-                return Array.isArray(state.settings.comfyWorkflows) ? state.settings.comfyWorkflows : [];
+                const s = this.editorSettings();
+                return Array.isArray(s.comfyWorkflows) ? s.comfyWorkflows : [];
             },
 
             findWorkflow(id) {
@@ -11751,14 +12062,13 @@ const dbUtils = {
             },
 
             async persist() {
-                await dbUtils.saveSetting('comfyWorkflows', state.settings.comfyWorkflows);
-                await dbUtils.saveSetting('comfyActiveWorkflowId', state.settings.comfyActiveWorkflowId);
+                await this.persistEngineState();
             },
 
             async selectWorkflow(id) {
                 if (!this.findWorkflow(id)) return;
                 await this.activateWorkflow(id);
-                await dbUtils.saveSetting('comfyActiveWorkflowId', id);
+                await this.persistEngineState();
                 await this.syncLoraSlotsWithActiveWorkflow();
                 this.renderList();
                 this.renderEditor();
@@ -11794,7 +12104,7 @@ const dbUtils = {
             // %prompt% などのプレースホルダ検出と同じで、編集した瞬間にスロットの状態も変わって見えるため。
             // テキストエリアは使用中のワークフローを映しているので、それが無ければ保存済みを使う。
             detectionWorkflow() {
-                const active = illustrationUtils.activeWorkflow();
+                const active = illustrationUtils.activeWorkflow(this.editorSettings());
                 if (!active) return null;
                 const textarea = elements.comfyWorkflowTextarea;
                 const text = (textarea && !textarea.disabled) ? textarea.value.trim() : '';
@@ -11829,11 +12139,12 @@ const dbUtils = {
             },
 
             loraMemoryStore() {
-                const store = state.settings.comfyLoraMemory;
+                const s = this.editorSettings();
+                const store = s.comfyLoraMemory;
                 if (!store || typeof store !== 'object' || Array.isArray(store)) {
-                    state.settings.comfyLoraMemory = {};
+                    s.comfyLoraMemory = {};
                 }
-                return state.settings.comfyLoraMemory;
+                return s.comfyLoraMemory;
             },
 
             // 記憶があれば 4 スロット分、未設定（または全部「使わない」）なら null
@@ -11848,14 +12159,14 @@ const dbUtils = {
             async setLoraMemory(workflowId, slots) {
                 if (!workflowId) return;
                 this.loraMemoryStore()[workflowId] = this.normalizeLoraSlots(slots);
-                await dbUtils.saveSetting('comfyLoraMemory', this.loraMemoryStore());
+                await this.persistEngineState();
             },
 
             async forgetLoraMemory(workflowId) {
                 const store = this.loraMemoryStore();
                 if (!Object.prototype.hasOwnProperty.call(store, workflowId)) return;
                 delete store[workflowId];
-                await dbUtils.saveSetting('comfyLoraMemory', store);
+                await this.persistEngineState();
             },
 
             // ワークフローが受け取れない番号のスロットを「使わない」へ落とす。
@@ -11871,16 +12182,18 @@ const dbUtils = {
                 if (!workflowId) return;
                 if (this.workflowLoraCapacity(this.findWorkflow(workflowId)) === 0) return;
                 if (this.getLoraMemory(workflowId)) return;
-                const slots = Array.isArray(state.settings.comfyLoras) ? state.settings.comfyLoras : [];
+                const s = this.editorSettings();
+                const slots = Array.isArray(s.comfyLoras) ? s.comfyLoras : [];
                 if (!slots.some(slot => slot && slot.name)) return;
                 await this.setLoraMemory(workflowId, slots);
             },
 
             // 使用中のワークフローを切り替える唯一の経路。切り替え前の記憶を確保してから切り替える
             async activateWorkflow(id) {
-                const previous = state.settings.comfyActiveWorkflowId;
+                const s = this.editorSettings();
+                const previous = s.comfyActiveWorkflowId;
                 if (previous && previous !== id) await this.snapshotLoraMemoryFor(previous);
-                state.settings.comfyActiveWorkflowId = id;
+                s.comfyActiveWorkflowId = id;
             },
 
             // 使用中のワークフローに合わせた LoRA の処理をまとめた入口。
@@ -11900,12 +12213,13 @@ const dbUtils = {
             // LoRA スロットがあればそのワークフローの記憶を復元し、無ければ全て「使わない」へ戻す。
             // ワークフローが受け取れない番号のスロットは、記憶があっても「使わない」のままにする。
             async applyLoraSlotsForActiveWorkflow() {
-                const active = illustrationUtils.activeWorkflow();
+                const s = this.editorSettings();
+                const active = illustrationUtils.activeWorkflow(s);
                 if (!active) return false;
                 const capacity = this.workflowLoraCapacity(active);
                 const remembered = capacity > 0 ? this.getLoraMemory(active.id) : null;
                 const desired = this.clampSlotsToCapacity(remembered || buildDefaultComfyLoraSlots(), capacity);
-                const current = this.normalizeLoraSlots(state.settings.comfyLoras);
+                const current = this.normalizeLoraSlots(s.comfyLoras);
                 const unchanged = desired.every((slot, index) =>
                     slot.name === current[index].name && slot.strength === current[index].strength);
                 if (unchanged) {
@@ -11913,8 +12227,8 @@ const dbUtils = {
                     this.renderLoraRows();
                     return false;
                 }
-                state.settings.comfyLoras = desired;
-                await dbUtils.saveSetting('comfyLoras', state.settings.comfyLoras);
+                s.comfyLoras = desired;
+                await this.persistEngineState();
                 this.renderLoraRows();
                 if (elements.comfyLoraStatus) {
                     elements.comfyLoraStatus.textContent = capacity === 0
@@ -11937,8 +12251,9 @@ const dbUtils = {
                     name: this.uniqueName(name),
                     json: this.prettyJson(jsonText),
                 };
-                if (!Array.isArray(state.settings.comfyWorkflows)) state.settings.comfyWorkflows = [];
-                state.settings.comfyWorkflows.push(workflow);
+                const s = this.editorSettings();
+                if (!Array.isArray(s.comfyWorkflows)) s.comfyWorkflows = [];
+                s.comfyWorkflows.push(workflow);
                 await this.activateWorkflow(workflow.id);
                 await this.persist();
                 await this.syncLoraSlotsWithActiveWorkflow();
@@ -11974,7 +12289,9 @@ const dbUtils = {
                 };
                 // 複製元が覚えていた LoRA はコピーにも引き継ぐ（未設定のまま増やさない）
                 const remembered = this.getLoraMemory(workflow.id);
-                state.settings.comfyWorkflows.push(copy);
+                const s = this.editorSettings();
+                if (!Array.isArray(s.comfyWorkflows)) s.comfyWorkflows = [];
+                s.comfyWorkflows.push(copy);
                 await this.activateWorkflow(copy.id);
                 if (remembered) await this.setLoraMemory(copy.id, remembered);
                 await this.persist();
@@ -11987,7 +12304,7 @@ const dbUtils = {
                 const list = this.getList();
                 const index = list.findIndex(workflow => workflow.id === id);
                 if (index === -1) return;
-                const wasActive = state.settings.comfyActiveWorkflowId === id;
+                const wasActive = this.editorSettings().comfyActiveWorkflowId === id;
                 list.splice(index, 1);
                 if (wasActive) await this.activateWorkflow(list.length ? list[0].id : '');
                 await this.forgetLoraMemory(id);
@@ -12248,11 +12565,12 @@ const dbUtils = {
             renderTokenDropdowns() {
                 const choices = this.choices;
                 if (!choices) return;
-                this.fillSelect(elements.comfyModelSelect, this.toOptions(choices.models, true), state.settings.comfyModel, '（未選択）');
-                this.fillSelect(elements.comfyVaeSelect, this.toOptions(choices.vaes, true), state.settings.comfyVae, '（未選択）');
-                this.fillSelect(elements.comfyTextEncoderSelect, this.toOptions(choices.textEncoders, true), state.settings.comfyTextEncoder, '（未選択）');
-                this.fillSelect(elements.comfySamplerSelect, this.toOptions(choices.samplers), state.settings.comfySampler, '（未選択）');
-                this.fillSelect(elements.comfySchedulerSelect, this.toOptions(choices.schedulers), state.settings.comfyScheduler, '（未選択）');
+                const s = this.editorSettings();
+                this.fillSelect(elements.comfyModelSelect, this.toOptions(choices.models, true), s.comfyModel, '（未選択）');
+                this.fillSelect(elements.comfyVaeSelect, this.toOptions(choices.vaes, true), s.comfyVae, '（未選択）');
+                this.fillSelect(elements.comfyTextEncoderSelect, this.toOptions(choices.textEncoders, true), s.comfyTextEncoder, '（未選択）');
+                this.fillSelect(elements.comfySamplerSelect, this.toOptions(choices.samplers), s.comfySampler, '（未選択）');
+                this.fillSelect(elements.comfySchedulerSelect, this.toOptions(choices.schedulers), s.comfyScheduler, '（未選択）');
             },
 
             // ── LoRA 一覧（最大4個）─────────────────────────────
@@ -12327,8 +12645,9 @@ const dbUtils = {
             renderLoraRows() {
                 const container = elements.comfyLoraRows;
                 if (!container) return;
-                if (!Array.isArray(state.settings.comfyLoras)) {
-                    state.settings.comfyLoras = buildDefaultComfyLoraSlots();
+                const s = this.editorSettings();
+                if (!Array.isArray(s.comfyLoras)) {
+                    s.comfyLoras = buildDefaultComfyLoraSlots();
                 }
                 const names = this.loraChoices || [];
                 // 対応 LoRA は 4 個まで。そのうえで、使用中のワークフローが受け取れる数より
@@ -12343,7 +12662,7 @@ const dbUtils = {
                 const strengthControls = rgthreeControls ? rgthreeControls.strength : alwaysOn;
                 container.innerHTML = '';
                 for (let slotIndex = 0; slotIndex < illustrationUtils.LORA_SLOT_COUNT; slotIndex++) {
-                    const slot = illustrationUtils.loraSlotConfig(slotIndex);
+                    const slot = illustrationUtils.loraSlotConfig(slotIndex, s);
                     const usable = slotIndex < capacity;
                     const nameUsable = usable && nameControls[slotIndex];
                     const strengthUsable = usable && strengthControls[slotIndex];
@@ -12444,16 +12763,17 @@ const dbUtils = {
                 if (index >= detection.capacity) return;
                 // rgthree のスロットに %loraN% が無いときも、選んでも効かないので受け付けない
                 if (detection.rgthreeControls && !detection.rgthreeControls.name[index]) return;
-                if (!Array.isArray(state.settings.comfyLoras)) {
-                    state.settings.comfyLoras = buildDefaultComfyLoraSlots();
+                const s = this.editorSettings();
+                if (!Array.isArray(s.comfyLoras)) {
+                    s.comfyLoras = buildDefaultComfyLoraSlots();
                 }
-                const slot = state.settings.comfyLoras[index] || { name: '', strength: 1 };
-                state.settings.comfyLoras[index] = Object.assign({}, slot, patch);
-                await dbUtils.saveSetting('comfyLoras', state.settings.comfyLoras);
+                const slot = s.comfyLoras[index] || { name: '', strength: 1 };
+                s.comfyLoras[index] = Object.assign({}, slot, patch);
+                await this.persistEngineState();
                 // LoRA スロットを持つワークフローでは、選んだ値をそのワークフローの記憶としても残す
-                const active = illustrationUtils.activeWorkflow();
+                const active = illustrationUtils.activeWorkflow(s);
                 if (active && detection.capacity > 0) {
-                    await this.setLoraMemory(active.id, state.settings.comfyLoras);
+                    await this.setLoraMemory(active.id, s.comfyLoras);
                 }
             },
 
@@ -12515,8 +12835,9 @@ const dbUtils = {
                     container.appendChild(empty);
                     return;
                 }
+                const activeWorkflowId = this.editorSettings().comfyActiveWorkflowId;
                 list.forEach(workflow => {
-                    const isActive = workflow.id === state.settings.comfyActiveWorkflowId;
+                    const isActive = workflow.id === activeWorkflowId;
                     const item = document.createElement('div');
                     item.className = `api-key-item ${isActive ? 'active' : ''}`;
 
@@ -12633,7 +12954,7 @@ const dbUtils = {
             renderEditor() {
                 const textarea = elements.comfyWorkflowTextarea;
                 if (!textarea) return;
-                const active = illustrationUtils.activeWorkflow();
+                const active = illustrationUtils.activeWorkflow(this.editorSettings());
                 textarea.value = active ? active.json : '';
                 textarea.disabled = !active;
                 this.renderTokenStatus();
@@ -12689,7 +13010,7 @@ const dbUtils = {
                     container.appendChild(empty);
                     return;
                 }
-                const analysis = illustrationUtils.analyzeWorkflow(text);
+                const analysis = illustrationUtils.analyzeWorkflow(text, this.editorSettings());
                 if (!analysis.ok) {
                     const item = document.createElement('li');
                     item.textContent = analysis.error;
@@ -12717,7 +13038,8 @@ const dbUtils = {
             renderCustomPlaceholders() {
                 const container = elements.comfyCustomPlaceholderList;
                 if (!container) return;
-                const rows = Array.isArray(state.settings.comfyCustomPlaceholders) ? state.settings.comfyCustomPlaceholders : [];
+                const s = this.editorSettings();
+                const rows = Array.isArray(s.comfyCustomPlaceholders) ? s.comfyCustomPlaceholders : [];
                 container.innerHTML = '';
                 rows.forEach((row, index) => {
                     const line = document.createElement('div');
@@ -12761,7 +13083,7 @@ const dbUtils = {
             },
 
             async updateCustomPlaceholder(index, field, value) {
-                const rows = state.settings.comfyCustomPlaceholders;
+                const rows = this.editorSettings().comfyCustomPlaceholders;
                 if (!Array.isArray(rows) || !rows[index]) return;
                 if (field === 'find') {
                     const normalized = illustrationUtils.normalizeCustomToken(value);
@@ -12779,7 +13101,7 @@ const dbUtils = {
             },
 
             async removeCustomPlaceholder(index) {
-                const rows = state.settings.comfyCustomPlaceholders;
+                const rows = this.editorSettings().comfyCustomPlaceholders;
                 if (!Array.isArray(rows)) return;
                 rows.splice(index, 1);
                 await this.persistCustomPlaceholders();
@@ -12787,14 +13109,15 @@ const dbUtils = {
             },
 
             async addCustomPlaceholder() {
-                if (!Array.isArray(state.settings.comfyCustomPlaceholders)) state.settings.comfyCustomPlaceholders = [];
-                state.settings.comfyCustomPlaceholders.push({ find: '', replace: '' });
+                const s = this.editorSettings();
+                if (!Array.isArray(s.comfyCustomPlaceholders)) s.comfyCustomPlaceholders = [];
+                s.comfyCustomPlaceholders.push({ find: '', replace: '' });
                 await this.persistCustomPlaceholders();
                 this.renderCustomPlaceholders();
             },
 
             async persistCustomPlaceholders() {
-                await dbUtils.saveSetting('comfyCustomPlaceholders', state.settings.comfyCustomPlaceholders);
+                await this.persistEngineState();
                 this.renderTokenStatus();
             },
         };
@@ -16731,34 +17054,86 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                 elements.ttsModeToggleBtn.classList.toggle('mode-manual', !isAuto);
                 elements.ttsModeToggleBtn.title = `読み上げ: ${isAuto ? '自動' : '手動'}（クリックで切替）`;
             },
-            applyIllustrationSettingsToUI() {
-                if (!elements.illustrationEnabledToggle) return;
-
-                elements.illustrationEnabledToggle.checked = !!state.settings.illustrationEnabled;
-                elements.illustrationModeSelect.value = state.settings.illustrationMode === 'manual' ? 'manual' : 'auto';
-                elements.comfyBaseUrlInput.value = state.settings.comfyBaseUrl || '';
-                elements.comfyPromptPrefixTextarea.value = state.settings.comfyPromptPrefix || '';
-                elements.comfyCharacterPrefixTextarea.value = state.settings.comfyCharacterPrefix || '';
-                elements.comfyUseCharacterPrefixToggle.checked = state.settings.comfyUseCharacterPrefix !== false;
-                elements.comfyNegativePromptTextarea.value = state.settings.comfyNegativePrompt || '';
-                elements.comfyImagePromptTemplateTextarea.value = state.settings.comfyImagePromptTemplate || DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE;
-                elements.comfyHistoryCharCapInput.value = state.settings.illustrationHistoryCharCap ?? DEFAULT_ILLUSTRATION_HISTORY_CHAR_CAP;
+            // 挿絵設定タブ（編集中のエンジン）。使用中エンジンとは別に保持する
+            currentIllustrationSettingsTab() {
+                if (!state.settings.illustrationEngines || typeof state.settings.illustrationEngines !== 'object') {
+                    state.settings.illustrationEngines = buildDefaultIllustrationEngines();
+                }
+                const engines = state.settings.illustrationEngines;
+                const tab = state.settings.illustrationSettingsTab;
+                if (ILLUSTRATION_ENGINE_IDS.includes(tab) && engines[tab]) return tab;
+                const active = illustrationUtils.activeEngineId();
+                if (engines[active]) return active;
+                return DEFAULT_ILLUSTRATION_ENGINE;
+            },
+            // 編集中のエンジンへ、いま画面に入力されている値を書き戻す（タブ切替・保存で共用）
+            collectIllustrationEngineInputs(existingEngine) {
+                const base = (existingEngine && typeof existingEngine === 'object')
+                    ? existingEngine
+                    : createIllustrationEngineState({ defaultWorkflows: false });
+                const next = Object.assign({}, base);
+                const getNum = (input, fallback, min, max) => {
+                    if (!input) return fallback;
+                    const raw = String(input.value).trim();
+                    if (raw === '') return fallback;
+                    const num = parseFloat(raw);
+                    if (isNaN(num)) return fallback;
+                    return Math.min(max, Math.max(min, num));
+                };
+                // ワークフロー編集欄は使用中ワークフローの JSON をそのまま反映する
+                const editingWorkflow = illustrationUtils.activeWorkflow(base);
+                if (editingWorkflow && elements.comfyWorkflowTextarea) {
+                    editingWorkflow.json = elements.comfyWorkflowTextarea.value.trim();
+                }
+                if (elements.comfyPromptPrefixTextarea) next.comfyPromptPrefix = elements.comfyPromptPrefixTextarea.value.trim();
+                if (elements.comfyCharacterPrefixTextarea) next.comfyCharacterPrefix = elements.comfyCharacterPrefixTextarea.value.trim();
+                if (elements.comfyUseCharacterPrefixToggle) next.comfyUseCharacterPrefix = elements.comfyUseCharacterPrefixToggle.checked;
+                if (elements.comfyNegativePromptTextarea) next.comfyNegativePrompt = elements.comfyNegativePromptTextarea.value.trim();
+                if (elements.comfyImagePromptTemplateTextarea) next.comfyImagePromptTemplate = elements.comfyImagePromptTemplateTextarea.value;
+                if (elements.comfyModelSelect) next.comfyModel = elements.comfyModelSelect.value;
+                if (elements.comfyVaeSelect) next.comfyVae = elements.comfyVaeSelect.value;
+                if (elements.comfyTextEncoderSelect) next.comfyTextEncoder = elements.comfyTextEncoderSelect.value;
+                if (elements.comfySamplerSelect) next.comfySampler = elements.comfySamplerSelect.value;
+                if (elements.comfySchedulerSelect) next.comfyScheduler = elements.comfySchedulerSelect.value;
+                if (elements.comfyResolutionPresetSelect) next.comfyResolutionPreset = elements.comfyResolutionPresetSelect.value || 'custom';
+                next.comfyWidth = Math.round(getNum(elements.comfyWidthInput, base.comfyWidth ?? DEFAULT_COMFY_WIDTH, 64, 4096));
+                next.comfyHeight = Math.round(getNum(elements.comfyHeightInput, base.comfyHeight ?? DEFAULT_COMFY_HEIGHT, 64, 4096));
+                next.comfySteps = Math.round(getNum(elements.comfyStepsInput, base.comfySteps ?? DEFAULT_COMFY_STEPS, 1, 200));
+                next.comfyCfg = getNum(elements.comfyCfgInput, base.comfyCfg ?? DEFAULT_COMFY_CFG, 0, 30);
+                next.comfyDenoise = getNum(elements.comfyDenoiseInput, base.comfyDenoise ?? DEFAULT_COMFY_DENOISE, 0, 1);
+                next.comfyClipSkip = Math.round(getNum(elements.comfyClipSkipInput, base.comfyClipSkip ?? DEFAULT_COMFY_CLIP_SKIP, 1, 12));
+                next.comfySeed = Math.round(getNum(elements.comfySeedInput, base.comfySeed ?? -1, -1, Number.MAX_SAFE_INTEGER));
+                next.comfyTimeoutMs = Math.round(getNum(elements.comfyTimeoutMsInput, base.comfyTimeoutMs ?? DEFAULT_COMFY_TIMEOUT_MS, 5000, 1800000));
+                next.comfyPollIntervalMs = Math.round(getNum(elements.comfyPollIntervalMsInput, base.comfyPollIntervalMs ?? DEFAULT_COMFY_POLL_INTERVAL_MS, 200, 30000));
+                next.comfyMaxImageEdge = Math.round(getNum(elements.comfyMaxImageEdgeInput, base.comfyMaxImageEdge ?? DEFAULT_COMFY_MAX_IMAGE_EDGE, 256, 4096));
+                next.comfyMaxImageBytes = Math.round(getNum(elements.comfyMaxImageBytesInput, base.comfyMaxImageBytes ?? DEFAULT_COMFY_MAX_IMAGE_BYTES, 32768, 8388608));
+                next.comfyLoras = Array.isArray(base.comfyLoras) ? base.comfyLoras : buildDefaultComfyLoraSlots();
+                next.comfyCustomPlaceholders = Array.isArray(base.comfyCustomPlaceholders) ? base.comfyCustomPlaceholders : [];
+                next.comfyWorkflows = Array.isArray(base.comfyWorkflows) ? base.comfyWorkflows : [];
+                next.comfyLoraMemory = (base.comfyLoraMemory && typeof base.comfyLoraMemory === 'object' && !Array.isArray(base.comfyLoraMemory))
+                    ? base.comfyLoraMemory : {};
+                return next;
+            },
+            populateIllustrationEngineInputs(engine) {
+                if (!engine) return;
+                elements.comfyPromptPrefixTextarea.value = engine.comfyPromptPrefix || '';
+                elements.comfyCharacterPrefixTextarea.value = engine.comfyCharacterPrefix || '';
+                elements.comfyUseCharacterPrefixToggle.checked = engine.comfyUseCharacterPrefix !== false;
+                elements.comfyNegativePromptTextarea.value = engine.comfyNegativePrompt || '';
+                elements.comfyImagePromptTemplateTextarea.value = engine.comfyImagePromptTemplate || DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE;
                 this.fillComfyResolutionPresets();
-                elements.comfyResolutionPresetSelect.value = state.settings.comfyResolutionPreset || DEFAULT_COMFY_RESOLUTION_PRESET;
-                elements.comfyWidthInput.value = state.settings.comfyWidth ?? DEFAULT_COMFY_WIDTH;
-                elements.comfyHeightInput.value = state.settings.comfyHeight ?? DEFAULT_COMFY_HEIGHT;
-                elements.comfyStepsInput.value = state.settings.comfySteps ?? DEFAULT_COMFY_STEPS;
-                elements.comfyCfgInput.value = state.settings.comfyCfg ?? DEFAULT_COMFY_CFG;
-                elements.comfyDenoiseInput.value = state.settings.comfyDenoise ?? DEFAULT_COMFY_DENOISE;
-                elements.comfyClipSkipInput.value = state.settings.comfyClipSkip ?? DEFAULT_COMFY_CLIP_SKIP;
-                elements.comfySeedInput.value = state.settings.comfySeed ?? -1;
-                elements.comfyTimeoutMsInput.value = state.settings.comfyTimeoutMs ?? DEFAULT_COMFY_TIMEOUT_MS;
-                elements.comfyPollIntervalMsInput.value = state.settings.comfyPollIntervalMs ?? DEFAULT_COMFY_POLL_INTERVAL_MS;
-                elements.comfyMaxImageEdgeInput.value = state.settings.comfyMaxImageEdge ?? DEFAULT_COMFY_MAX_IMAGE_EDGE;
-                elements.comfyMaxImageBytesInput.value = state.settings.comfyMaxImageBytes ?? DEFAULT_COMFY_MAX_IMAGE_BYTES;
-                elements.comfyShowDebugToggle.checked = !!state.settings.comfyShowDebug;
-                elements.comfyMinimalProcessingToggle.checked = !!state.settings.comfyMinimalPromptProcessing;
-                elements.comfyEditPromptToggle.checked = !!state.settings.comfyEditPromptBeforeSend;
+                elements.comfyResolutionPresetSelect.value = engine.comfyResolutionPreset || DEFAULT_COMFY_RESOLUTION_PRESET;
+                elements.comfyWidthInput.value = engine.comfyWidth ?? DEFAULT_COMFY_WIDTH;
+                elements.comfyHeightInput.value = engine.comfyHeight ?? DEFAULT_COMFY_HEIGHT;
+                elements.comfyStepsInput.value = engine.comfySteps ?? DEFAULT_COMFY_STEPS;
+                elements.comfyCfgInput.value = engine.comfyCfg ?? DEFAULT_COMFY_CFG;
+                elements.comfyDenoiseInput.value = engine.comfyDenoise ?? DEFAULT_COMFY_DENOISE;
+                elements.comfyClipSkipInput.value = engine.comfyClipSkip ?? DEFAULT_COMFY_CLIP_SKIP;
+                elements.comfySeedInput.value = engine.comfySeed ?? -1;
+                elements.comfyTimeoutMsInput.value = engine.comfyTimeoutMs ?? DEFAULT_COMFY_TIMEOUT_MS;
+                elements.comfyPollIntervalMsInput.value = engine.comfyPollIntervalMs ?? DEFAULT_COMFY_POLL_INTERVAL_MS;
+                elements.comfyMaxImageEdgeInput.value = engine.comfyMaxImageEdge ?? DEFAULT_COMFY_MAX_IMAGE_EDGE;
+                elements.comfyMaxImageBytesInput.value = engine.comfyMaxImageBytes ?? DEFAULT_COMFY_MAX_IMAGE_BYTES;
                 comfyWorkflowUtils.renderLoraRows();
                 comfyWorkflowUtils.renderList();
                 comfyWorkflowUtils.renderEditor();
@@ -16767,12 +17142,61 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                     comfyWorkflowUtils.renderTokenDropdowns();
                 } else {
                     // 未取得でも保存値だけは選べるようにしておく（一覧取得は任意タイミング）
-                    comfyWorkflowUtils.fillSelect(elements.comfyModelSelect, [], state.settings.comfyModel || '', '（未取得）');
-                    comfyWorkflowUtils.fillSelect(elements.comfyVaeSelect, [], state.settings.comfyVae || '', '（未取得）');
-                    comfyWorkflowUtils.fillSelect(elements.comfyTextEncoderSelect, [], state.settings.comfyTextEncoder || '', '（未取得）');
-                    comfyWorkflowUtils.fillSelect(elements.comfySamplerSelect, [], state.settings.comfySampler || '', '（未取得）');
-                    comfyWorkflowUtils.fillSelect(elements.comfySchedulerSelect, [], state.settings.comfyScheduler || '', '（未取得）');
+                    comfyWorkflowUtils.fillSelect(elements.comfyModelSelect, [], engine.comfyModel || '', '（未取得）');
+                    comfyWorkflowUtils.fillSelect(elements.comfyVaeSelect, [], engine.comfyVae || '', '（未取得）');
+                    comfyWorkflowUtils.fillSelect(elements.comfyTextEncoderSelect, [], engine.comfyTextEncoder || '', '（未取得）');
+                    comfyWorkflowUtils.fillSelect(elements.comfySamplerSelect, [], engine.comfySampler || '', '（未取得）');
+                    comfyWorkflowUtils.fillSelect(elements.comfySchedulerSelect, [], engine.comfyScheduler || '', '（未取得）');
                 }
+            },
+            renderIllustrationEngineTabs() {
+                const tabId = this.currentIllustrationSettingsTab();
+                const engines = state.settings.illustrationEngines || {};
+                const engine = engines[tabId] || engines[DEFAULT_ILLUSTRATION_ENGINE];
+                if (elements.illustrationEngineTabs) {
+                    elements.illustrationEngineTabs.querySelectorAll('[data-engine-id]').forEach(button => {
+                        const isTab = button.dataset.engineId === tabId;
+                        button.classList.toggle('active', isTab);
+                        button.setAttribute('aria-selected', isTab ? 'true' : 'false');
+                        button.tabIndex = isTab ? 0 : -1;
+                    });
+                }
+                const isStub = tabId === 'h3';
+                if (elements.illustrationEnginePanel) {
+                    elements.illustrationEnginePanel.classList.toggle('hidden', isStub);
+                }
+                if (elements.illustrationEnginePlaceholder) {
+                    elements.illustrationEnginePlaceholder.classList.toggle('hidden', !isStub);
+                }
+                if (!isStub && engine) this.populateIllustrationEngineInputs(engine);
+            },
+            switchIllustrationSettingsTab(engineId) {
+                if (!ILLUSTRATION_ENGINE_IDS.includes(engineId)) return;
+                if (!state.settings.illustrationEngines || typeof state.settings.illustrationEngines !== 'object') {
+                    state.settings.illustrationEngines = buildDefaultIllustrationEngines();
+                }
+                const current = this.currentIllustrationSettingsTab();
+                if (current !== engineId) {
+                    if (current !== 'h3' && state.settings.illustrationEngines[current]) {
+                        state.settings.illustrationEngines[current] =
+                            this.collectIllustrationEngineInputs(state.settings.illustrationEngines[current]);
+                    }
+                    state.settings.illustrationSettingsTab = engineId;
+                }
+                this.renderIllustrationEngineTabs();
+            },
+            applyIllustrationSettingsToUI() {
+                if (!elements.illustrationEnabledToggle) return;
+
+                elements.illustrationEnabledToggle.checked = !!state.settings.illustrationEnabled;
+                elements.illustrationModeSelect.value = state.settings.illustrationMode === 'manual' ? 'manual' : 'auto';
+                elements.comfyBaseUrlInput.value = state.settings.comfyBaseUrl || '';
+                elements.comfyHistoryCharCapInput.value = state.settings.illustrationHistoryCharCap ?? DEFAULT_ILLUSTRATION_HISTORY_CHAR_CAP;
+                elements.comfyShowDebugToggle.checked = !!state.settings.comfyShowDebug;
+                elements.comfyMinimalProcessingToggle.checked = !!state.settings.comfyMinimalPromptProcessing;
+                elements.comfyEditPromptToggle.checked = !!state.settings.comfyEditPromptBeforeSend;
+                this.fillComfyResolutionPresets();
+                this.renderIllustrationEngineTabs();
                 this.updateComfyDebugOutput();
                 this.updateIllustrationFooterButtons();
             },
@@ -16807,6 +17231,10 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                 const enabled = !!state.settings.illustrationEnabled;
                 elements.illustrationModeToggleBtn.classList.toggle('hidden', !enabled);
                 elements.illustrationGenerateLastBtn.classList.toggle('hidden', !enabled);
+                if (elements.illustrationEngineSelect) {
+                    elements.illustrationEngineSelect.classList.toggle('hidden', !enabled);
+                    elements.illustrationEngineSelect.value = illustrationUtils.activeEngineId();
+                }
                 const isAuto = state.settings.illustrationMode !== 'manual';
                 elements.illustrationModeToggleBtn.textContent = isAuto ? '絵:自動' : '絵:手動';
                 elements.illustrationModeToggleBtn.title = `挿絵生成: ${isAuto ? '自動' : '手動'}（クリックで切替）`;
@@ -18461,6 +18889,22 @@ _setupParamSlider(paramId, defaultValue, storageKey) {
                 if (elements.illustrationModeToggleBtn) {
                     elements.illustrationModeToggleBtn.addEventListener('click', () => this.toggleIllustrationMode());
                 }
+                if (elements.illustrationEngineSelect) {
+                    elements.illustrationEngineSelect.addEventListener('change', async () => {
+                        const engineId = elements.illustrationEngineSelect.value;
+                        if (!ILLUSTRATION_ENGINE_IDS.includes(engineId)) return;
+                        state.settings.illustrationActiveEngine = engineId;
+                        await dbUtils.saveSetting('illustrationActiveEngine', engineId);
+                        uiUtils.updateIllustrationFooterButtons();
+                    });
+                }
+                if (elements.illustrationEngineTabs) {
+                    elements.illustrationEngineTabs.querySelectorAll('[data-engine-id]').forEach(button => {
+                        button.addEventListener('click', () => {
+                            uiUtils.switchIllustrationSettingsTab(button.dataset.engineId);
+                        });
+                    });
+                }
                 if (elements.illustrationGenerateLastBtn) {
                     elements.illustrationGenerateLastBtn.addEventListener('click', () => this.generateIllustration());
                 }
@@ -18552,7 +18996,8 @@ _setupParamSlider(paramId, defaultValue, storageKey) {
                 if (elements.comfyWorkflowValidateBtn) {
                     elements.comfyWorkflowValidateBtn.addEventListener('click', () => {
                         // 生成経路と同じ prepareWorkflow を使うので、検証と実生成が食い違わない
-                        const result = illustrationUtils.analyzeWorkflow(elements.comfyWorkflowTextarea.value);
+                        const result = illustrationUtils.analyzeWorkflow(
+                            elements.comfyWorkflowTextarea.value, comfyWorkflowUtils.editorSettings());
                         if (!result.ok) {
                             elements.comfyWorkflowStatus.textContent = result.error;
                             elements.comfyWorkflowStatus.style.color = 'var(--text-error, var(--text-link))';
@@ -18596,7 +19041,7 @@ _setupParamSlider(paramId, defaultValue, storageKey) {
                 }
                 if (elements.comfyWorkflowTextarea) {
                     const reflectEditedWorkflow = () => {
-                        const active = illustrationUtils.activeWorkflow();
+                        const active = illustrationUtils.activeWorkflow(comfyWorkflowUtils.editorSettings());
                         if (active) comfyWorkflowUtils.setWorkflowJson(active.id, elements.comfyWorkflowTextarea.value);
                         comfyWorkflowUtils.renderTokenStatus();
                     };
@@ -20878,7 +21323,8 @@ helpIcons.forEach(icon => {
             },
             // 直近のシーンだけをカンマ区切りキーワードにする quiet 生成（SillyTavern の Last message 相当）
             async buildIllustrationPrompt(messageIndex) {
-                const template = (state.settings.comfyImagePromptTemplate || DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE).trim();
+                const engineSettings = illustrationUtils.settings();
+                const template = (engineSettings.comfyImagePromptTemplate || DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE).trim();
                 if (!template) throw new Error('挿絵生成用プロンプトが空です。設定の「挿絵生成用プロンプト」に指示文を記入してください。');
 
                 const targetIndex = this.getIllustrationTargetIndex(messageIndex);
@@ -20917,10 +21363,10 @@ helpIcons.forEach(icon => {
                     throw new Error('画像プロンプトの生成に失敗しました（空の応答）。モデル名またはテンプレートを確認してください。');
                 }
 
-                const characterPrefix = state.settings.comfyUseCharacterPrefix === false ? '' : state.settings.comfyCharacterPrefix;
-                const prefix = illustrationUtils.combinePrefixes(state.settings.comfyPromptPrefix, characterPrefix);
+                const characterPrefix = engineSettings.comfyUseCharacterPrefix === false ? '' : engineSettings.comfyCharacterPrefix;
+                const prefix = illustrationUtils.combinePrefixes(engineSettings.comfyPromptPrefix, characterPrefix);
                 const finalPrompt = illustrationUtils.combinePrefixes(prefix, keywords);
-                const negativePrompt = illustrationUtils.combinePrefixes(state.settings.comfyNegativePrompt, '');
+                const negativePrompt = illustrationUtils.combinePrefixes(engineSettings.comfyNegativePrompt, '');
 
                 illustrationUtils.lastDebug = {
                     at: Date.now(),
@@ -20974,7 +21420,12 @@ helpIcons.forEach(icon => {
                 const hadImages = illustrationUtils.hasImages(state.currentMessages[targetIndex].illustration);
 
                 try {
+                    // 生成には「使用中エンジン」の設定を使う（設定画面のタブとは別）
+                    const engineSettings = illustrationUtils.settings();
                     // LLM を呼ぶ前に設定側で弾けるものを弾く（トークンを無駄にしないため）
+                    if (illustrationUtils.activeEngineId() === 'h3') {
+                        throw new Error('MiniMax H3（動画エンジン）は Phase B で実装予定です。別のエンジンを選んでください。');
+                    }
                     const base = illustrationUtils.normalizeBaseUrl(state.settings.comfyBaseUrl);
                     if (!base) throw new Error('ComfyUI base URL が設定されていません。');
                     const record = illustrationUtils.activeWorkflow();
@@ -21063,12 +21514,12 @@ helpIcons.forEach(icon => {
                     stamp(`POST /prompt 完了（prompt_id=${promptId}）`);
                     const historyEntry = await illustrationUtils.waitForHistory(
                         base, promptId,
-                        state.settings.comfyTimeoutMs, state.settings.comfyPollIntervalMs,
+                        engineSettings.comfyTimeoutMs, engineSettings.comfyPollIntervalMs,
                         state.illustrationJob.controller.signal);
                     stamp('ComfyUI の history 完了（got prompt 以降の実生成込み）');
                     const image = await illustrationUtils.fetchOutputImage(base, historyEntry, state.illustrationJob.controller.signal);
                     const shrunk = await illustrationUtils.shrinkImageBlob(
-                        image.blob, state.settings.comfyMaxImageEdge, state.settings.comfyMaxImageBytes);
+                        image.blob, engineSettings.comfyMaxImageEdge, engineSettings.comfyMaxImageBytes);
 
                     // 古い画像は残し、この1枚を末尾へ足して表示する
                     illustrationUtils.pushImage(state.currentMessages[targetIndex].illustration, {
@@ -23383,44 +23834,23 @@ newSettings.footerTapScrollToBottom = elements.footerTapScrollToBottomToggle.che
                 newSettings.illustrationMode = elements.illustrationModeSelect.value === 'manual' ? 'manual' : 'auto';
                 // 末尾スラッシュは正規化する
                 newSettings.comfyBaseUrl = illustrationUtils.normalizeBaseUrl(elements.comfyBaseUrlInput.value);
-                // ワークフロー一覧は comfyWorkflowUtils 側でその場保存するため、ここでは編集画面の内容を反映するだけ
-                const editingWorkflow = illustrationUtils.activeWorkflow();
-                if (editingWorkflow) editingWorkflow.json = elements.comfyWorkflowTextarea.value.trim();
-                newSettings.comfyWorkflows = state.settings.comfyWorkflows;
-                newSettings.comfyActiveWorkflowId = state.settings.comfyActiveWorkflowId;
-                newSettings.comfyCustomPlaceholders = Array.isArray(state.settings.comfyCustomPlaceholders)
-                    ? state.settings.comfyCustomPlaceholders : [];
-                newSettings.comfyPromptPrefix = elements.comfyPromptPrefixTextarea.value.trim();
-                newSettings.comfyCharacterPrefix = elements.comfyCharacterPrefixTextarea.value.trim();
-                newSettings.comfyUseCharacterPrefix = elements.comfyUseCharacterPrefixToggle.checked;
-                newSettings.comfyNegativePrompt = elements.comfyNegativePromptTextarea.value.trim();
-                newSettings.comfyImagePromptTemplate = elements.comfyImagePromptTemplateTextarea.value;
+                // エンジン別の項目は、いま設定タブで開いているエンジンへ書き戻す
+                // （他エンジンの値と旧 comfy* キーはそのまま残す）
+                const editingEngineId = uiUtils.currentIllustrationSettingsTab();
+                const nextEngines = Object.assign({}, state.settings.illustrationEngines);
+                if (editingEngineId !== 'h3' && nextEngines[editingEngineId]) {
+                    nextEngines[editingEngineId] = uiUtils.collectIllustrationEngineInputs(nextEngines[editingEngineId]);
+                }
+                newSettings.illustrationEngines = nextEngines;
+                newSettings.illustrationActiveEngine = illustrationUtils.activeEngineId();
+                newSettings.illustrationSettingsTab = editingEngineId;
                 // 上限文字数: 空欄は既定値、0 は全件
                 newSettings.illustrationHistoryCharCap = Math.round(
                     getComfyNumber(elements.comfyHistoryCharCapInput, DEFAULT_ILLUSTRATION_HISTORY_CHAR_CAP, 0, Number.MAX_SAFE_INTEGER)
                 );
-                newSettings.comfyModel = elements.comfyModelSelect ? elements.comfyModelSelect.value : '';
-                newSettings.comfyVae = elements.comfyVaeSelect ? elements.comfyVaeSelect.value : '';
-                newSettings.comfyTextEncoder = elements.comfyTextEncoderSelect ? elements.comfyTextEncoderSelect.value : '';
-                newSettings.comfySampler = elements.comfySamplerSelect ? elements.comfySamplerSelect.value : '';
-                newSettings.comfyScheduler = elements.comfySchedulerSelect ? elements.comfySchedulerSelect.value : '';
-                newSettings.comfyResolutionPreset = elements.comfyResolutionPresetSelect.value || 'custom';
-                newSettings.comfyWidth = Math.round(getComfyNumber(elements.comfyWidthInput, DEFAULT_COMFY_WIDTH, 64, 4096));
-                newSettings.comfyHeight = Math.round(getComfyNumber(elements.comfyHeightInput, DEFAULT_COMFY_HEIGHT, 64, 4096));
-                newSettings.comfySteps = Math.round(getComfyNumber(elements.comfyStepsInput, DEFAULT_COMFY_STEPS, 1, 200));
-                newSettings.comfyCfg = getComfyNumber(elements.comfyCfgInput, DEFAULT_COMFY_CFG, 0, 30);
-                newSettings.comfyDenoise = getComfyNumber(elements.comfyDenoiseInput, DEFAULT_COMFY_DENOISE, 0, 1);
-                newSettings.comfyClipSkip = Math.round(getComfyNumber(elements.comfyClipSkipInput, DEFAULT_COMFY_CLIP_SKIP, 1, 12));
-                newSettings.comfySeed = Math.round(getComfyNumber(elements.comfySeedInput, -1, -1, Number.MAX_SAFE_INTEGER));
-                newSettings.comfyTimeoutMs = Math.round(getComfyNumber(elements.comfyTimeoutMsInput, DEFAULT_COMFY_TIMEOUT_MS, 5000, 1800000));
-                newSettings.comfyPollIntervalMs = Math.round(getComfyNumber(elements.comfyPollIntervalMsInput, DEFAULT_COMFY_POLL_INTERVAL_MS, 200, 30000));
-                newSettings.comfyMaxImageEdge = Math.round(getComfyNumber(elements.comfyMaxImageEdgeInput, DEFAULT_COMFY_MAX_IMAGE_EDGE, 256, 4096));
-                newSettings.comfyMaxImageBytes = Math.round(getComfyNumber(elements.comfyMaxImageBytesInput, DEFAULT_COMFY_MAX_IMAGE_BYTES, 32768, 8388608));
                 newSettings.comfyShowDebug = elements.comfyShowDebugToggle.checked;
                 newSettings.comfyMinimalPromptProcessing = elements.comfyMinimalProcessingToggle.checked;
                 newSettings.comfyEditPromptBeforeSend = elements.comfyEditPromptToggle.checked;
-                newSettings.comfyLoras = Array.isArray(state.settings.comfyLoras)
-                    ? state.settings.comfyLoras : buildDefaultComfyLoraSlots();
 
                 // ▼ 読み上げ（TTS）▼ APIキーは IndexedDB にだけ保存する
                 newSettings.ttsEnabled = elements.ttsEnabledToggle.checked;
