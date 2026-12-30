@@ -47,6 +47,7 @@ const engineApi = new Function(engineSource + `
 return {
     ILLUSTRATION_ENGINE_IDS,
     DEFAULT_SCENE_PROMPT_TEMPLATES,
+    PREVIOUS_DEFAULT_SCENE_PROMPT_TEMPLATES,
     SCENE_PROMPT_TEMPLATES_VERSION,
     SCENE_PROMPT_TEMPLATES_SETTING_KEY,
     defaultSceneTemplateForEngine,
@@ -58,13 +59,32 @@ return {
 };`)();
 
 // ── 既定テンプレートは mvc_scene_prompts.json の「既定（うみ作）」と逐語一致 ──
+// A5d: krea2 だけは JSON の旧既定（illustration）から "image" へ 1 語変更した新既定が正本
 ['anima', 'krea2', 'moss'].forEach(engineId => {
     const item = scenePromptSource.find(entry =>
         entry.engine === engineId && entry.name === '既定（うみ作）' && entry.is_default === true);
     checkTrue(`${engineId} の正本プリセットが JSON にある`, !!item);
-    check(`${engineId} の既定シーンテンプレートが逐語一致`, engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES[engineId], item && item.text);
+    const expectedText = engineId === 'krea2'
+        ? (item && item.text.replace('A single illustration of this exact moment:', 'A single image of this exact moment:'))
+        : (item && item.text);
+    check(`${engineId} の既定シーンテンプレートが逐語一致`, engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES[engineId], expectedText);
 });
 check('h3 の既定シーンテンプレートは空', engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES.h3, '');
+// A5d: 新規（fresh）の Krea2 既定は新テキスト、Anima / Moss は変更なし
+check('A5d: 新規 krea2 既定は新テキスト',
+    engineApi.buildDefaultIllustrationEngines().krea2.comfyScenePromptTemplate,
+    'A single image of this exact moment: {scene}. {characters} - {clothing}. {situation}.');
+check('A5d: 新既定に illustration が含まれない',
+    engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES.krea2.includes('illustration'), false);
+check('A5d: anima 既定は不変',
+    engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES.anima,
+    'masterpiece, best quality, score_7, year 2025, newest, {scene}, {characters}, {clothing}, {situation}');
+check('A5d: moss 既定は不変',
+    engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES.moss,
+    'Write the image prompt in English prose. Scene: {scene}. People: {characters}. Clothing and state: {clothing}. Moment: {situation}. Describe each person separately with their given identifying features, their clothing state, their position and their action.');
+check('A5d: 旧 krea2 既定の定数',
+    engineApi.PREVIOUS_DEFAULT_SCENE_PROMPT_TEMPLATES.krea2,
+    'A single illustration of this exact moment: {scene}. {characters} - {clothing}. {situation}.');
 
 const fresh = engineApi.buildDefaultIllustrationEngines();
 check('新規 anima は既定テンプレートを持つ', fresh.anima.comfyScenePromptTemplate, engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES.anima);
@@ -103,9 +123,50 @@ check('編集済み krea2 は上書きされない', enginesForSync.krea2.comfyS
 check('編集済み moss は上書きされない', enginesForSync.moss.comfyScenePromptTemplate, 'touched');
 check('h3 は空のまま', enginesForSync.h3.comfyScenePromptTemplate, '');
 
-// バージョン 1 以降は何もしない（削除・変更した値を勝手に戻さない）
+// A5d: バージョン 1 → 2 の更新。旧 Krea2 既定と完全一致する保存値だけ新既定へ差し替える
+const oldKrea = engineApi.PREVIOUS_DEFAULT_SCENE_PROMPT_TEMPLATES.krea2;
+const newKrea = engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES.krea2;
+const rawV1Untouched = {
+    anima: { comfyScenePromptTemplate: engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES.anima },
+    krea2: { comfyScenePromptTemplate: oldKrea },
+    moss: { comfyScenePromptTemplate: engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES.moss },
+    h3: { comfyScenePromptTemplate: '' },
+};
+const enginesV1Untouched = engineApi.normalizeIllustrationEnginesMap(rawV1Untouched);
+check('A5d: 正規化直後は旧 krea2 既定のまま', enginesV1Untouched.krea2.comfyScenePromptTemplate, oldKrea);
+const syncA5d = engineApi.syncScenePromptTemplatesWithVersion(enginesV1Untouched, 1, rawV1Untouched);
+check('A5d: v1→v2 は applied=true', syncA5d.applied, true);
+check('A5d: 未編集の旧 krea2 既定が新既定へ移行', enginesV1Untouched.krea2.comfyScenePromptTemplate, newKrea);
+check('A5d: v1→v2 は changed=true', syncA5d.changed, true);
+check('A5d: anima は不変', enginesV1Untouched.anima.comfyScenePromptTemplate, engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES.anima);
+check('A5d: moss は不変', enginesV1Untouched.moss.comfyScenePromptTemplate, engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES.moss);
+
+// 編集済みテンプレートは旧既定に似ていても 1 文字でも違えば保持する
+const editedKrea = oldKrea + ' extra';
+const rawV1Edited = Object.assign({}, rawV1Untouched, {
+    krea2: { comfyScenePromptTemplate: editedKrea },
+});
+const enginesV1Edited = engineApi.normalizeIllustrationEnginesMap(rawV1Edited);
+const syncA5dEdited = engineApi.syncScenePromptTemplatesWithVersion(enginesV1Edited, 1, rawV1Edited);
+check('A5d: 編集済み krea2 は保持', enginesV1Edited.krea2.comfyScenePromptTemplate, editedKrea);
+check('A5d: 編集済み krea2 は changed=false', syncA5dEdited.changed, false);
+check('A5d: 編集済みでも applied=true（マーカー進行）', syncA5dEdited.applied, true);
+// 別の編集内容（旧既定の語を残した独自文）も保持
+const customKrea = 'A single illustration of this exact moment: {scene}. My custom ending.';
+const rawV1Custom = Object.assign({}, rawV1Untouched, {
+    krea2: { comfyScenePromptTemplate: customKrea },
+});
+const enginesV1Custom = engineApi.normalizeIllustrationEnginesMap(rawV1Custom);
+engineApi.syncScenePromptTemplatesWithVersion(enginesV1Custom, 1, rawV1Custom);
+check('A5d: 独自編集 krea2 は保持', enginesV1Custom.krea2.comfyScenePromptTemplate, customKrea);
+// 旧既定と一致しない既存 v1 値（anima 編集等）も触らない
+check('A5d: v1 の未設定 anima は既定のまま', enginesForSync.anima.comfyScenePromptTemplate, engineApi.DEFAULT_SCENE_PROMPT_TEMPLATES.anima);
+check('A5d: v1 の moss 編集値は不変', enginesForSync.moss.comfyScenePromptTemplate, 'touched');
+
+// 最新バージョン以降は何もしない（削除・変更した値を勝手に戻さない）
 enginesForSync.anima.comfyScenePromptTemplate = 'user changed';
-const syncSecond = engineApi.syncScenePromptTemplatesWithVersion(enginesForSync, 1, rawOldInstall);
+const syncSecond = engineApi.syncScenePromptTemplatesWithVersion(
+    enginesForSync, engineApi.SCENE_PROMPT_TEMPLATES_VERSION, rawOldInstall);
 check('2 回目は applied=false', syncSecond.applied, false);
 check('2 回目は changed=false', syncSecond.changed, false);
 check('2 回目はユーザー変更を維持', enginesForSync.anima.comfyScenePromptTemplate, 'user changed');
@@ -154,7 +215,7 @@ const kreaSettings = {
 };
 const kreaResult = illustrationUtils.buildFinalImagePrompt(kreaSettings, 'smiling in kitchen', ledgerSample, { char: 'うみ', user: 'あなた' });
 check('krea2 テンプレート差し込み結果', kreaResult.finalPrompt,
-    'A single illustration of this exact moment: smiling in kitchen. 1girl, silver hair - うみ: 白いワンピース, 濡れて張り付いている, あなた: 黒いシャツ, ボタンを外した. リビング, 夕焼けの窓, 夜.');
+    'A single image of this exact moment: smiling in kitchen. 1girl, silver hair - うみ: 白いワンピース, 濡れて張り付いている, あなた: 黒いシャツ, ボタンを外した. リビング, 夕焼けの窓, 夜.');
 check('テンプレート使用時は共通プレフィックスを含まない',
     kreaResult.finalPrompt.includes('COMMON_PREFIX_SHOULD_NOT_APPEAR'), false);
 check('テンプレート使用フラグ', kreaResult.usedSceneTemplate, true);
@@ -181,7 +242,7 @@ const noLedger = illustrationUtils.buildFinalImagePrompt({
     comfyUseCharacterPrefix: true,
 }, 'standing', null, { char: 'うみ', user: 'あなた' });
 check('台帳なしは clothing/situation が空', noLedger.finalPrompt,
-    'A single illustration of this exact moment: standing. 1boy - . .');
+    'A single image of this exact moment: standing. 1boy - . .');
 check('台帳なしの差し込み値は空', [noLedger.clothing, noLedger.situation], ['', '']);
 
 // 未知のプレースホルダは残して一覧報告

@@ -9265,11 +9265,15 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
         // h3 は Phase B で実装するため空（空テンプレートは従来の合成へフォールバック）。
         const DEFAULT_SCENE_PROMPT_TEMPLATES = {
             anima: "masterpiece, best quality, score_7, year 2025, newest, {scene}, {characters}, {clothing}, {situation}",
-            krea2: "A single illustration of this exact moment: {scene}. {characters} - {clothing}. {situation}.",
+            krea2: "A single image of this exact moment: {scene}. {characters} - {clothing}. {situation}.",
             moss: "Write the image prompt in English prose. Scene: {scene}. People: {characters}. Clothing and state: {clothing}. Moment: {situation}. Describe each person separately with their given identifying features, their clothing state, their position and their action.",
             h3: "",
         };
-        const SCENE_PROMPT_TEMPLATES_VERSION = 1;
+        // A5d: Krea2 の既定から "illustration" を外した版。旧既定と完全一致する保存値だけを更新する
+        const PREVIOUS_DEFAULT_SCENE_PROMPT_TEMPLATES = {
+            krea2: "A single illustration of this exact moment: {scene}. {characters} - {clothing}. {situation}.",
+        };
+        const SCENE_PROMPT_TEMPLATES_VERSION = 2;
         const SCENE_PROMPT_TEMPLATES_SETTING_KEY = 'scenePromptTemplatesVersion';
         const defaultSceneTemplateForEngine = (engineId) => (
             Object.prototype.hasOwnProperty.call(DEFAULT_SCENE_PROMPT_TEMPLATES, engineId)
@@ -10661,8 +10665,9 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
         // シーンテンプレートの既定値は一度だけ適用する（同梱プリセットと同じバージョン方式）。
         // 保存済みのエンジン状態に comfyScenePromptTemplate が文字列で入っている場合は
         // 利用者が触った値として上書きしない。未設定のエンジンだけ既定を入れる。
+        // A5d: 旧既定と完全一致する保存値に限り、新しい既定へ差し替える（少しでも編集していれば保持）。
         const syncScenePromptTemplatesWithVersion = (engines, savedVersion, rawEngines) => {
-            if (Number(savedVersion) === SCENE_PROMPT_TEMPLATES_VERSION) {
+            if (Number(savedVersion) >= SCENE_PROMPT_TEMPLATES_VERSION) {
                 return { version: SCENE_PROMPT_TEMPLATES_VERSION, applied: false, changed: false };
             }
             let changed = false;
@@ -10672,9 +10677,18 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     const engine = engines[id];
                     if (!engine || typeof engine !== 'object') return;
                     const raw = rawMap[id];
-                    const touched = !!(raw && typeof raw === 'object' && typeof raw.comfyScenePromptTemplate === 'string');
-                    if (touched) return;
+                    const rawTemplate = (raw && typeof raw === 'object' && typeof raw.comfyScenePromptTemplate === 'string')
+                        ? raw.comfyScenePromptTemplate : null;
                     const def = defaultSceneTemplateForEngine(id);
+                    if (rawTemplate !== null) {
+                        const prev = Object.prototype.hasOwnProperty.call(PREVIOUS_DEFAULT_SCENE_PROMPT_TEMPLATES, id)
+                            ? PREVIOUS_DEFAULT_SCENE_PROMPT_TEMPLATES[id] : null;
+                        if (prev !== null && rawTemplate === prev && engine.comfyScenePromptTemplate !== def) {
+                            engine.comfyScenePromptTemplate = def;
+                            changed = true;
+                        }
+                        return;
+                    }
                     if (engine.comfyScenePromptTemplate !== def) {
                         engine.comfyScenePromptTemplate = def;
                         changed = true;
