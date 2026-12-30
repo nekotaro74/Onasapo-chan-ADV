@@ -7089,6 +7089,14 @@ font-size: 1.142em !important;
                             ※チェック時、モデル応答の先頭に上記ダミーModelの内容を付与。
                         </p>
                         <hr style="margin: 15px 0;">
+                        <label class="checkbox-label" style="margin-top: 15px;">
+                            <input type="checkbox" id="llmaggregator-vision-enable">
+                            Vision (画像入力) を有効にする
+                        </label>
+                        <p
+                            style="font-size: 11px; color: var(--text-secondary); margin-top: -5px; margin-bottom: 10px;">
+                            ※画像入力対応モデルを選択してください。
+                        </p>
                         <label class="checkbox-label">
                             <input type="checkbox" id="llmaggregator-streaming-output">
                             ストリーミング出力を使用する
@@ -11591,6 +11599,7 @@ deepSeekModelNameSelect: document.getElementById('deepseek-model-name'),
             llmAggregatorDummyModelInput: document.getElementById('llmaggregator-dummy-model'),
             llmAggregatorEnableDummyModelCheckbox: document.getElementById('llmaggregator-enable-dummy-model'),
             llmAggregatorConcatDummyModelCheckbox: document.getElementById('llmaggregator-concat-dummy-model'),
+            llmAggregatorVisionEnableCheckbox: document.getElementById('llmaggregator-vision-enable'),
 
             setThinkingBudgetBtns: document.querySelectorAll('.set-thinking-budget-btn'),
             setClaudeParamBtns: document.querySelectorAll('.set-claude-param-btn'),
@@ -12236,6 +12245,7 @@ deepSeekModelName: DEFAULT_DEEPSEEK_MODEL,
                 llmAggregatorDummyModel: '',
                 llmAggregatorEnableDummyModel: true,
                 llmAggregatorConcatDummyModel: false,
+                llmAggregatorVisionEnable: false,
                 enterToSend: true,
                 showResponseTimer: true,
                 	headerTapScrollToTop: true,
@@ -19062,6 +19072,7 @@ elements.deepSeekModelNameSelect.value = state.settings.deepSeekModelName || DEF
                 elements.llmAggregatorDummyModelInput.value = state.settings.llmAggregatorDummyModel || '';
                 elements.llmAggregatorEnableDummyModelCheckbox.checked = state.settings.llmAggregatorEnableDummyModel;
                 elements.llmAggregatorConcatDummyModelCheckbox.checked = state.settings.llmAggregatorConcatDummyModel;
+                elements.llmAggregatorVisionEnableCheckbox.checked = state.settings.llmAggregatorVisionEnable;
 
                 elements.enterToSendCheckbox.checked = state.settings.enterToSend;
 elements.headerTapScrollToTopToggle.checked = state.settings.headerTapScrollToTop;
@@ -26685,6 +26696,7 @@ newSettings.deepSeekModelName = elements.deepSeekModelNameSelect.value;
                 newSettings.llmAggregatorDummyModel = elements.llmAggregatorDummyModelInput.value.trim();
                 newSettings.llmAggregatorEnableDummyModel = elements.llmAggregatorEnableDummyModelCheckbox.checked;
                 newSettings.llmAggregatorConcatDummyModel = elements.llmAggregatorConcatDummyModelCheckbox.checked;
+                newSettings.llmAggregatorVisionEnable = elements.llmAggregatorVisionEnableCheckbox.checked;
 
 newSettings.llmAggregatorAdditionalModels = elements.llmAggregatorAdditionalModelsTextarea.value.trim();
                 newSettings.llmAggregatorApiBackend = elements.llmAggregatorApiBackendInput.value.trim();
@@ -29188,9 +29200,32 @@ async callDeepSeekApi(apiKey, model, messagesForApi, generationConfig, systemIns
                     dsMessages.push({ role: "system", content: systemInstruction.content });
                 }
 
+                const visionEnabled = provider === 'llmaggregator' && state.settings.llmAggregatorVisionEnable === true;
+
                 messagesForApi.forEach(msg => {
                     const contentParts = msg.parts.filter(p => p.text).map(p => p.text.trim());
                     const fullContent = contentParts.join('\n').trim();
+
+                    if (visionEnabled) {
+                        const imageParts = msg.parts.filter(p => p.inlineData && p.inlineData.mimeType && p.inlineData.data && p.inlineData.mimeType.startsWith('image/'));
+                        if (imageParts.length > 0) {
+                            const parts = [];
+                            if (fullContent) {
+                                parts.push({ type: 'text', text: fullContent });
+                            }
+                            imageParts.forEach(p => {
+                                parts.push({
+                                    type: 'image_url',
+                                    image_url: { url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}` }
+                                });
+                            });
+                            dsMessages.push({
+                                role: msg.role === 'model' ? 'assistant' : msg.role,
+                                content: parts
+                            });
+                            return;
+                        }
+                    }
 
                     if (fullContent) {
                         dsMessages.push({
