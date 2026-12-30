@@ -10858,9 +10858,37 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             };
         };
         // ── 挿絵生成用プロンプトのテンプレートプリセット（A5c、エンジン別）──────
-        const TEMPLATE_PRESETS_VERSION = 1;
+        const TEMPLATE_PRESETS_VERSION = 2;
         const TEMPLATE_PRESETS_SETTING_KEY = 'templatePresetsVersion';
         const CURRENT_TEMPLATE_PRESET_NAME = '現在の設定';
+        // A5e: Krea2 / Moss へ追加する第三者視点・ユーザーPOVの既定プリセット。
+        // 新規インストールでは最初から入り、既存インストールでは未登録の名前だけを後ろへ足す。
+        const TEMPLATE_PRESET_ADDITIONS_V2 = {
+            krea2: [
+                {
+                    id: 'tp-krea2-third',
+                    name: 'Krea2 第三者視点',
+                    text: `Write one English paragraph as the prompt for an image-editing model. Describe the scene from the conversation in natural English sentences, from a third-person camera view. Vary the framing and angle with the moment: use close-ups for expressions and details, wide shots for the setting, and low, high or over-the-shoulder angles when they make the scene stronger - do not default to a plain mid-distance shot. Keep each person exactly the same as in their reference image, and keep the same style as the reference image (photorealistic if it is a photo, anime illustration if it is an illustration). Do not describe faces or hair in detail; appearance is given separately. No tag lists. Output only the paragraph.`,
+                },
+                {
+                    id: 'tp-krea2-pov',
+                    name: 'Krea2 ユーザーPOV',
+                    text: `Write one English paragraph as the prompt for an image-editing model. Describe the scene from the conversation in natural English sentences, shot from the user's first-person point of view (POV): the camera is the user's eyes, so the user themself is never visible except possibly their hands or arms reaching into the frame; the other person faces the camera directly and interacts with the viewer, looking at the viewer. Keep the other person exactly the same as in their reference image, and keep the same style as the reference image (photorealistic if it is a photo, anime illustration if it is an illustration). Do not describe faces or hair in detail; appearance is given separately. No tag lists. Output only the paragraph.`,
+                },
+            ],
+            moss: [
+                {
+                    id: 'tp-moss-third',
+                    name: 'Moss 第三者視点',
+                    text: `Write the image prompt in English as direct descriptions of only what is visible in the scene, from a third-person camera view. Vary the framing and angle with the moment: close-ups for expressions and details, wide shots for the setting, low, high or over-the-shoulder angles when they make the scene stronger - do not default to a plain mid-distance shot. Keep each person the same as in their reference image and keep the same style as the reference image (photorealistic if it is a photo, anime illustration if it is an illustration). Describe each person separately: position, action, clothing and state. No unseen details, no inner feelings, no tag lists. Output only the prompt text.`,
+                },
+                {
+                    id: 'tp-moss-pov',
+                    name: 'Moss ユーザーPOV',
+                    text: `Write the image prompt in English as direct descriptions of only what is visible in the scene, shot from the user's first-person point of view (POV): the camera is the user's eyes, the user themself is not visible except possibly their hands or arms in the frame, and the other person faces the camera directly, looking at the viewer. Keep the other person the same as in their reference image and keep the same style as the reference image (photorealistic if it is a photo, anime illustration if it is an illustration). Describe the other person's position, action, clothing and state. No unseen details, no inner feelings, no tag lists. Output only the prompt text.`,
+                },
+            ],
+        };
         const DEFAULT_TEMPLATE_PRESET_TEXTS = {
             krea2: [
                 {
@@ -10873,6 +10901,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     name: 'Krea2 リアル系',
                     text: `Write one English paragraph as the prompt for a photorealistic image-editing model. Describe only the scene from the conversation in natural English sentences: the pose, action, expression, clothing and location, as a realistic photograph with natural skin texture and real lighting. Never use anime, illustration or tag-style vocabulary. Do not describe the person's face or hair; their appearance is given separately and must stay exactly the same person as the reference photo. Output only the paragraph.`,
                 },
+                ...TEMPLATE_PRESET_ADDITIONS_V2.krea2,
             ],
             moss: [
                 {
@@ -10885,6 +10914,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     name: 'Moss リアル系',
                     text: `Write the image prompt as direct English descriptions of only what is visible in the scene: who is where, pose, expression, clothing and background, as a photorealistic photograph. Do not describe the person's face or hair; their appearance is given separately and must stay exactly the same person as the reference photo. No unseen details, no inner feelings, no anime or tag-style vocabulary. Output only the prompt text.`,
                 },
+                ...TEMPLATE_PRESET_ADDITIONS_V2.moss,
             ],
         };
         const defaultTemplatePresetDefs = (engineId) => {
@@ -10940,7 +10970,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             return { presets: presets, activePromptTemplatePresetId: current.id };
         };
         const syncTemplatePresetsWithVersion = (engines, savedVersion) => {
-            if (Number(savedVersion) === TEMPLATE_PRESETS_VERSION) {
+            if (Number(savedVersion) >= TEMPLATE_PRESETS_VERSION) {
                 return { version: TEMPLATE_PRESETS_VERSION, applied: false, changed: false };
             }
             let changed = false;
@@ -10950,8 +10980,20 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     if (!engine || typeof engine !== 'object') return;
                     const existing = normalizeTemplatePresetList(engine.promptTemplatePresets);
                     if (existing.length > 0) {
-                        // ユーザーが既に持っているプリセットは上書きも削除もしない
+                        // ユーザーが既に持っているプリセットは上書きも削除もしない。
+                        // A5e の追加プリセットだけ、同じ名前が無いときに末尾へ足す（順序・アクティブは変えない）
                         const activeId = selectTemplatePresetPure(existing, engine.activePromptTemplatePresetId);
+                        const additions = TEMPLATE_PRESET_ADDITIONS_V2[id] || [];
+                        additions.forEach(def => {
+                            if (existing.some(preset => preset && preset.name === def.name)) return;
+                            let newId = def.id;
+                            let suffix = 2;
+                            while (existing.some(preset => preset && preset.id === newId)) {
+                                newId = def.id + '-' + suffix;
+                                suffix++;
+                            }
+                            existing.push({ id: newId, name: def.name, text: def.text });
+                        });
                         if (JSON.stringify(existing) !== JSON.stringify(engine.promptTemplatePresets)
                             || activeId !== engine.activePromptTemplatePresetId) {
                             engine.promptTemplatePresets = existing;
