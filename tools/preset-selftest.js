@@ -51,10 +51,14 @@ return {
     BUNDLED_PRESETS_PREVIOUS_OBJECTS,
     buildDefaultIllustrationEngines,
     createIllustrationEngineState,
+    normalizeIllustrationEnginesMap,
     syncBundledPresetsWithVersion,
     addBundledPresetsToEngine,
+    applyBundledPresetParams,
+    switchActiveWorkflowPure,
     buildDefaultComfyLoraSlots,
     DEFAULT_ILLUSTRATION_NEGATIVE_PROMPT,
+    ILLUSTRATION_ENGINE_IDS,
 };`)();
 
 // ── illustrationUtils を抽出 ─────────────────────────────────
@@ -97,6 +101,11 @@ const realDef = findPreset('krea2', 'wf-bundled-krea2-identity-real');
 const twoRefDef = findPreset('krea2', 'wf-bundled-krea2-identity-2ref-anime');
 const mossDef = findPreset('moss', 'wf-bundled-moss-snapref-house');
 const animaDef = findPreset('anima', 'wf-bundled-anima-snapref-artist-asym');
+// A3e の各プリセット既定モデル
+const KREA2_ANIME_MODEL = 'Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors';
+const KREA2_REAL_MODEL = 'Krea2\\kroma-v0.3-txtfusion-edition-turbo-int8-convrot-simple.safetensors';
+const MOSS_MODEL = 'Moss Image\\CottonMoss_test_turbo.safetensors';
+const ANIMA_MODEL = 'Anima\\A21_絵師タグ対応学習_Fn-Mix-Anima-V4.1.safetensors';
 
 engineApi.BUNDLED_ILLUSTRATION_PRESETS.forEach(def => {
     const text = JSON.stringify(def.object);
@@ -121,14 +130,14 @@ checkTrue('Anima SnapRef に %checkpoint% は残らない',
     !JSON.stringify(animaDef.object).includes('%checkpoint%'));
 check('Anima SnapRef の検証済みパラメータ',
     {
-        checkpoint: animaDef.params.checkpoint, steps: animaDef.params.steps, cfg: animaDef.params.cfg,
+        model: animaDef.params.model, steps: animaDef.params.steps, cfg: animaDef.params.cfg,
         sampler: animaDef.params.sampler, scheduler: animaDef.params.scheduler,
         width: animaDef.params.width, height: animaDef.params.height,
         negative: animaDef.params.negative,
         text_encoder: animaDef.params.text_encoder, vae: animaDef.params.vae, denoise: animaDef.params.denoise,
     },
     {
-        checkpoint: 'Anima\\A21_絵師タグ対応学習_Fn-Mix-Anima-V4.1.safetensors',
+        model: ANIMA_MODEL,
         steps: 20, cfg: 4.5, sampler: 'er_sde', scheduler: 'simple',
         width: 832, height: 1216,
         negative: 'worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, bad anatomy, bad hands, extra arms, extra fingers, missing fingers, watermark, signature, text',
@@ -136,6 +145,10 @@ check('Anima SnapRef の検証済みパラメータ',
         vae: 'qwen_image_vae.safetensors',
         denoise: 1,
     });
+check('Anima SnapRef の params は model に統一（旧 checkpoint キーは残さない）',
+    [Object.prototype.hasOwnProperty.call(animaDef.params, 'model'),
+        Object.prototype.hasOwnProperty.call(animaDef.params, 'checkpoint')],
+    [true, false]);
 check('Anima SnapRef の CLIPLoader は %text_encoder%', animaDef.object['2'].inputs.clip_name, '%text_encoder%');
 check('Anima SnapRef の VAELoader は %vae%', animaDef.object['3'].inputs.vae_name, '%vae%');
 check('Anima SnapRef の KSampler は %denoise%', animaDef.object['9'].inputs.denoise, '%denoise%');
@@ -228,15 +241,15 @@ const refsToNode = (object, targetId) => {
 const kreaA3dCases = [
     {
         def: animeDef, powerId: '14', samplerId: '11', modelConsumerId: '8', clipConsumerIds: ['9', '10'],
-        unet: 'Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors',
+        unet: KREA2_ANIME_MODEL,
     },
     {
         def: realDef, powerId: '14', samplerId: '11', modelConsumerId: '8', clipConsumerIds: ['9', '10'],
-        unet: 'Krea2\\kroma-v0.3-txtfusion-edition-turbo-int8-convrot-simple.safetensors',
+        unet: KREA2_REAL_MODEL,
     },
     {
         def: twoRefDef, powerId: '16', samplerId: '13', modelConsumerId: '10', clipConsumerIds: ['11', '12'],
-        unet: 'Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors',
+        unet: KREA2_ANIME_MODEL,
     },
 ];
 kreaA3dCases.forEach(({ def, powerId, samplerId, modelConsumerId, clipConsumerIds, unet }) => {
@@ -247,9 +260,10 @@ kreaA3dCases.forEach(({ def, powerId, samplerId, modelConsumerId, clipConsumerId
     check(def.name + ' の params 既定は v3 の固定値と同じ',
         [def.params.text_encoder, def.params.vae, def.params.denoise],
         ['Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors', 'qwen_image_vae.safetensors', 1.0]);
-    check(def.name + ' の unet_name はトークン化されない', def.object['1'].inputs.unet_name, unet);
-    checkTrue(def.name + ' に %model% / %checkpoint% は入らない',
-        !JSON.stringify(def.object).includes('%model%') && !JSON.stringify(def.object).includes('%checkpoint%'));
+    check(def.name + ' の unet_name は %model%', def.object['1'].inputs.unet_name, '%model%');
+    check(def.name + ' の params.model は現在の unet 値', def.params.model, unet);
+    checkTrue(def.name + ' に %checkpoint% は入らない',
+        !JSON.stringify(def.object).includes('%checkpoint%'));
     check(def.name + ' の固定 Identity Edit LoRA(4) は不変',
         {
             class_type: def.object['4'].class_type,
@@ -288,10 +302,10 @@ check('Moss SnapRef の CLIPLoader/VAELoader/KSampler はトークン',
 check('Moss SnapRef の params 既定は v3 の固定値と同じ',
     [mossDef.params.text_encoder, mossDef.params.vae, mossDef.params.denoise],
     ['Moss Image\\qwen3.5_9b_int8_convrot.safetensors', 'Moss Image\\flux2-vae_small.safetensors', 1.0]);
-check('Moss SnapRef の unet_name はトークン化されない',
-    mossDef.object['1'].inputs.unet_name, 'Moss Image\\CottonMoss_test_turbo.safetensors');
-checkTrue('Moss SnapRef に %model% / %checkpoint% は入らない',
-    !JSON.stringify(mossDef.object).includes('%model%') && !JSON.stringify(mossDef.object).includes('%checkpoint%'));
+check('Moss SnapRef の unet_name は %model%', mossDef.object['1'].inputs.unet_name, '%model%');
+check('Moss SnapRef の params.model は現在の unet 値', mossDef.params.model, MOSS_MODEL);
+checkTrue('Moss SnapRef に %checkpoint% は入らない',
+    !JSON.stringify(mossDef.object).includes('%checkpoint%'));
 check('Moss SnapRef のデコード専用 MOSSFET VAE(14) は固定のまま',
     {
         class_type: mossDef.object['14'].class_type,
@@ -352,7 +366,7 @@ checkTrue('旧トークン %ref_image% は組み込みトークンに無い',
 const PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 state.settings = {
     illustrationRefImages: { ref1: PNG_DATA_URL, ref2: PNG_DATA_URL },
-    comfyModel: animaDef.params.checkpoint,
+    comfyModel: animaDef.params.model,
     comfyVae: animaDef.params.vae,
     comfyTextEncoder: animaDef.params.text_encoder,
     comfyNegativePrompt: '', comfyWidth: 1024, comfyHeight: 1536,
@@ -384,6 +398,17 @@ check('新規 krea2 の使用中は先頭の同梱プリセット',
     fresh.krea2.comfyActiveWorkflowId, 'wf-bundled-krea2-identity-anime');
 check('新規 moss の使用中は同梱プリセット',
     fresh.moss.comfyActiveWorkflowId, 'wf-bundled-moss-snapref-house');
+check('新規 krea2 の初期 comfyModel は使用中の Anime プリセット由来', fresh.krea2.comfyModel, KREA2_ANIME_MODEL);
+check('新規 moss の初期 comfyModel は使用中の Moss プリセット由来', fresh.moss.comfyModel, MOSS_MODEL);
+check('新規 anima の初期 comfyModel は従来どおり Anima プリセット由来', fresh.anima.comfyModel, ANIMA_MODEL);
+check('各ワークフローエントリに bundledModel が保存される（krea2）',
+    fresh.krea2.comfyWorkflows.map(w => w.bundledModel),
+    [KREA2_ANIME_MODEL, KREA2_REAL_MODEL, KREA2_ANIME_MODEL]);
+check('各ワークフローエントリに bundledModel が保存される（moss）',
+    fresh.moss.comfyWorkflows.map(w => w.bundledModel), [MOSS_MODEL]);
+check('各ワークフローエントリに bundledModel が保存される（anima 同梱のみ、既定2件は無し）',
+    fresh.anima.comfyWorkflows.map(w => w.bundledModel),
+    [undefined, undefined, ANIMA_MODEL]);
 check('新規 krea2 のパラメータは先頭プリセット由来',
     {
         width: fresh.krea2.comfyWidth, height: fresh.krea2.comfyHeight,
@@ -424,7 +449,7 @@ check('新規 anima のパラメータは Anima SnapRef プリセット由来（
         loras: fresh.anima.comfyLoras,
     },
     {
-        model: animaDef.params.checkpoint,
+        model: animaDef.params.model,
         vae: animaDef.params.vae,
         textEncoder: animaDef.params.text_encoder,
         denoise: animaDef.params.denoise,
@@ -434,8 +459,8 @@ check('新規 anima のパラメータは Anima SnapRef プリセット由来（
         loras: engineApi.buildDefaultComfyLoraSlots(),
     });
 check('新規 anima の同梱ワークフローは新版（%vae% 等）',
-    [fresh.anima.comfyWorkflows[2].id, fresh.anima.comfyWorkflows[2].json],
-    [animaDef.id, JSON.stringify(animaDef.object, null, 2)]);
+    [fresh.anima.comfyWorkflows[2].id, fresh.anima.comfyWorkflows[2].json, fresh.anima.comfyWorkflows[2].bundledModel],
+    [animaDef.id, JSON.stringify(animaDef.object, null, 2), ANIMA_MODEL]);
 check('2ref は sampler/scheduler がワークフロー側に固定値で残る（プリセットに項目なし）',
     {
         sampler: twoRefDef.object['13'].inputs.sampler_name,
@@ -524,12 +549,12 @@ check('anima 同梱は Anima SnapRef（同梱・実績）',
 check('h3 は空のまま', existing.h3.comfyWorkflows, []);
 check('ユーザーワークフローは先頭で無変更', existing.krea2.comfyWorkflows[0], userWorkflow);
 check('anima のユーザーワークフローは先頭で無変更', existing.anima.comfyWorkflows[0], userWorkflow);
-check('anima にパラメータは適用される（checkpoint は model へ）',
+check('anima にパラメータは適用される（使用中はユーザーワークフローなのでモデルは上書きしない）',
     [existing.anima.comfyModel, existing.anima.comfySteps, existing.anima.comfyCfg,
         existing.anima.comfyWidth, existing.anima.comfyHeight,
         existing.anima.comfySampler, existing.anima.comfyScheduler,
         existing.anima.comfyNegativePrompt],
-    [animaDef.params.checkpoint, 20, 4.5, 832, 1216, 'er_sde', 'simple', animaDef.params.negative]);
+    ['', 20, 4.5, 832, 1216, 'er_sde', 'simple', animaDef.params.negative]);
 check('ユーザーが使用中ならアクティブを奪わない',
     [existing.krea2.comfyActiveWorkflowId, existing.moss.comfyActiveWorkflowId, existing.anima.comfyActiveWorkflowId],
     ['wf-user-krea', 'wf-user-krea', 'wf-user-krea']);
@@ -607,53 +632,135 @@ check('空 anima のアクティブは先頭同梱 Anima SnapRef',
     [emptyEngines.anima.comfyWorkflows.map(workflow => workflow.name), emptyEngines.anima.comfyActiveWorkflowId],
     [['Anima SnapRef ArtistMix Asym (同梱・実績)'], 'wf-bundled-anima-snapref-artist-asym']);
 
-// ── v3（A3c まで）の同梱オブジェクト。A3d の v3→v4 差し替え検証で使う ──
-const KREA2_TE_V3 = 'Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors';
-const KREA2_VAE_V3 = 'qwen_image_vae.safetensors';
-const MOSS_TE_V3 = 'Moss Image\\qwen3.5_9b_int8_convrot.safetensors';
-const MOSS_VAE_V3 = 'Moss Image\\flux2-vae_small.safetensors';
-const buildOldV3Krea = (def, { powerId, samplerId, modelConsumerId, clipConsumerIds }) => {
-    const old = JSON.parse(JSON.stringify(def.object));
-    if (old['2'].inputs.clip_name !== '%text_encoder%' || old['3'].inputs.vae_name !== '%vae%'
-        || old[samplerId].inputs.denoise !== '%denoise%') {
-        throw new Error('v3 旧オブジェクトの逆構築前提が崩れています: ' + def.name);
-    }
-    old['2'].inputs.clip_name = KREA2_TE_V3;
-    old['3'].inputs.vae_name = KREA2_VAE_V3;
-    old[samplerId].inputs.denoise = 1;
-    old[modelConsumerId].inputs.model = ['4', 0];
-    clipConsumerIds.forEach(id => { old[id].inputs.clip = ['4', 1]; });
-    delete old[powerId];
-    return old;
+// ── A3e: 全5件の %model% トークン・params.model・bundledModel ──────────
+const EXPECTED_MODELS = {
+    [animeDef.id]: KREA2_ANIME_MODEL,
+    [realDef.id]: KREA2_REAL_MODEL,
+    [twoRefDef.id]: KREA2_ANIME_MODEL,
+    [mossDef.id]: MOSS_MODEL,
+    [animaDef.id]: ANIMA_MODEL,
 };
-const oldV3Objects = {};
-kreaA3dCases.forEach(item => {
-    oldV3Objects[item.def.id] = buildOldV3Krea(item.def, item);
+engineApi.BUNDLED_ILLUSTRATION_PRESETS.forEach(def => {
+    const body = JSON.stringify(def.object);
+    check(def.name + ' に %model% が含まれる', body.includes('%model%'), true);
+    check(def.name + ' に %checkpoint% は含まれない', body.includes('%checkpoint%'), false);
+    check(def.name + ' の node 1 unet_name は %model%', def.object['1'].inputs.unet_name, '%model%');
+    check(def.name + ' の params.model は規定値', def.params.model, EXPECTED_MODELS[def.id]);
+    check(def.name + ' は params.checkpoint を持たない',
+        Object.prototype.hasOwnProperty.call(def.params, 'checkpoint'), false);
+});
+
+// applyBundledPresetParams は model と旧 checkpoint の両方を受け付ける
+{
+    const modelState = { comfyModel: '' };
+    engineApi.applyBundledPresetParams(modelState, { model: 'model-new.safetensors' });
+    check('applyBundledPresetParams は params.model を comfyModel へ入れる',
+        modelState.comfyModel, 'model-new.safetensors');
+    const legacyState = { comfyModel: '' };
+    engineApi.applyBundledPresetParams(legacyState, { checkpoint: 'checkpoint-old.safetensors' });
+    check('applyBundledPresetParams は旧 checkpoint キーも受け付ける',
+        legacyState.comfyModel, 'checkpoint-old.safetensors');
+}
+
+// ── v4（A3d まで）の同梱オブジェクト。A3e の v4→v5 差し替え検証で使う ──
+const oldV4Objects = {};
+kreaA3dCases.forEach(({ def, unet }) => {
+    const old = JSON.parse(JSON.stringify(def.object));
+    if (old['1'].inputs.unet_name !== '%model%') {
+        throw new Error('v4 旧オブジェクトの逆構築前提が崩れています: ' + def.name);
+    }
+    old['1'].inputs.unet_name = unet;
+    oldV4Objects[def.id] = old;
 });
 {
     const old = JSON.parse(JSON.stringify(mossDef.object));
-    if (old['2'].inputs.clip_name !== '%text_encoder%' || old['3'].inputs.vae_name !== '%vae%'
-        || old['9'].inputs.denoise !== '%denoise%') {
-        throw new Error('v3 旧オブジェクトの逆構築前提が崩れています: ' + mossDef.name);
+    if (old['1'].inputs.unet_name !== '%model%') {
+        throw new Error('v4 旧オブジェクトの逆構築前提が崩れています: ' + mossDef.name);
     }
-    old['2'].inputs.clip_name = MOSS_TE_V3;
-    old['3'].inputs.vae_name = MOSS_VAE_V3;
-    old['9'].inputs.denoise = 1;
-    old['7'].inputs.model = ['1', 0];
-    old['4'].inputs.clip = ['2', 0];
-    old['5'].inputs.clip = ['2', 0];
-    delete old['15'];
-    oldV3Objects[mossDef.id] = old;
+    old['1'].inputs.unet_name = MOSS_MODEL;
+    oldV4Objects[mossDef.id] = old;
 }
-check('v3 前回同梱は A3d で内容が変わった4件（Anima は含めない）',
+check('v4 前回同梱は A3e で内容が変わった4件（Anima は含めない）',
     Object.keys(engineApi.BUNDLED_PRESETS_PREVIOUS_OBJECTS),
     [animeDef.id, realDef.id, twoRefDef.id, mossDef.id]);
-check('v3 前回同梱は A3d 変更前の固定値そのもの',
-    engineApi.BUNDLED_PRESETS_PREVIOUS_OBJECTS, oldV3Objects);
-check('v3 前回同梱の Anima キーは無い',
+check('v4 前回同梱は A3d までの固定 unet そのもの',
+    engineApi.BUNDLED_PRESETS_PREVIOUS_OBJECTS, oldV4Objects);
+check('v4 前回同梱の Anima キーは無い',
     Object.prototype.hasOwnProperty.call(engineApi.BUNDLED_PRESETS_PREVIOUS_OBJECTS, animaDef.id), false);
 
-// ── 旧バージョンマーカー(1)の既存インストールは Anima 1件だけを一度追加 ──
+// ── A3e: 使用中ワークフローの切り替えで bundledModel を comfyModel へ写す ──
+{
+    const switching = engineApi.createIllustrationEngineState({
+        engineId: 'krea2',
+        source: {
+            comfyWorkflows: JSON.parse(JSON.stringify(fresh.krea2.comfyWorkflows)),
+            comfyActiveWorkflowId: animeDef.id,
+            comfyModel: KREA2_ANIME_MODEL,
+        },
+        defaultWorkflows: false,
+    });
+    check('読み込み正規化で bundledModel が保持される',
+        switching.comfyWorkflows.map(w => w.bundledModel),
+        [KREA2_ANIME_MODEL, KREA2_REAL_MODEL, KREA2_ANIME_MODEL]);
+    const toReal = engineApi.switchActiveWorkflowPure(switching, realDef.id);
+    check('krea2 Anime → Real で Real の既定モデルへ切り替わる',
+        [toReal, switching.comfyActiveWorkflowId, switching.comfyModel],
+        [true, realDef.id, KREA2_REAL_MODEL]);
+    const toTwoRef = engineApi.switchActiveWorkflowPure(switching, twoRefDef.id);
+    check('krea2 Real → 2ref Anime で 2ref Anime の既定モデルへ切り替わる',
+        [toTwoRef, switching.comfyActiveWorkflowId, switching.comfyModel],
+        [true, twoRefDef.id, KREA2_ANIME_MODEL]);
+    const toAnime = engineApi.switchActiveWorkflowPure(switching, animeDef.id);
+    check('krea2 2ref Anime → Anime で Anime の既定モデルへ切り替わる',
+        [toAnime, switching.comfyActiveWorkflowId, switching.comfyModel],
+        [true, animeDef.id, KREA2_ANIME_MODEL]);
+    // 同じワークフローを選び直しても手動編集を戻さない（切替ではない）
+    switching.comfyModel = 'manual-keep.safetensors';
+    const sameAgain = engineApi.switchActiveWorkflowPure(switching, animeDef.id);
+    check('同じワークフローの再選択では手動編集モデルを保持',
+        [sameAgain, switching.comfyModel], [false, 'manual-keep.safetensors']);
+    // bundledModel を持たないユーザーワークフローへ切り替えてもモデルは触らない
+    switching.comfyWorkflows.push({ id: 'wf-user-plain', name: 'ユーザー', json: userJson });
+    const toUser = engineApi.switchActiveWorkflowPure(switching, 'wf-user-plain');
+    check('ユーザーワークフローへの切替では comfyModel を変えない',
+        [toUser, switching.comfyActiveWorkflowId, switching.comfyModel],
+        [false, 'wf-user-plain', 'manual-keep.safetensors']);
+    checkTrue('activateWorkflow が switchActiveWorkflowPure を通る',
+        html.includes('switchActiveWorkflowPure(s, id);'));
+}
+
+// ── A3e: 手動編集は生成時・通常再読み込み（バージョン同じ）で上書きされない ──
+{
+    const manualEngine = engineApi.createIllustrationEngineState({
+        engineId: 'krea2',
+        source: {
+            comfyWorkflows: JSON.parse(JSON.stringify(fresh.krea2.comfyWorkflows)),
+            comfyActiveWorkflowId: animeDef.id,
+            comfyModel: KREA2_ANIME_MODEL,
+            comfyVae: animeDef.params.vae,
+            comfyTextEncoder: animeDef.params.text_encoder,
+        },
+        defaultWorkflows: false,
+    });
+    manualEngine.comfyModel = 'manual-model.safetensors';
+    const preparedManual = illustrationUtils.prepareWorkflow(animeDef.object, manualEngine);
+    checkTrue('生成時 prepareWorkflow が手動編集モデルで通る', preparedManual.ok, preparedManual.error);
+    check('生成時の %model% は手動編集した comfyModel のまま',
+        preparedManual.object['1'].inputs.unet_name, 'manual-model.safetensors');
+    const reloaded = engineApi.normalizeIllustrationEnginesMap({
+        krea2: JSON.parse(JSON.stringify(manualEngine)),
+    });
+    check('通常再読み込みで手動編集 comfyModel と bundledModel が保持される',
+        [reloaded.krea2.comfyModel, reloaded.krea2.comfyWorkflows.map(w => w.bundledModel)],
+        ['manual-model.safetensors', [KREA2_ANIME_MODEL, KREA2_REAL_MODEL, KREA2_ANIME_MODEL]]);
+    const afterReload = JSON.stringify(reloaded);
+    const reloadSync = engineApi.syncBundledPresetsWithVersion(reloaded, engineApi.BUNDLED_PRESETS_VERSION);
+    check('バージョン同じ再読み込みでは同期もモデルも変わらない',
+        [reloadSync.applied, reloadSync.changed, JSON.stringify(reloaded)],
+        [false, false, afterReload]);
+}
+
+// ── 旧バージョンマーカー(1)の既存インストールは v4 同梱を v5 へ置換し Anima を1件追加 ──
 const oldInstall = {
     anima: engineApi.createIllustrationEngineState({
         source: {
@@ -672,17 +779,17 @@ const oldInstall = {
                 {
                     id: 'wf-bundled-krea2-identity-anime',
                     name: 'Krea2 Identity Anime',
-                    json: JSON.stringify(oldV3Objects['wf-bundled-krea2-identity-anime'], null, 2),
+                    json: JSON.stringify(oldV4Objects['wf-bundled-krea2-identity-anime'], null, 2),
                 },
                 {
                     id: 'wf-bundled-krea2-identity-real',
                     name: 'Krea2 Identity Real',
-                    json: JSON.stringify(oldV3Objects['wf-bundled-krea2-identity-real'], null, 2),
+                    json: JSON.stringify(oldV4Objects['wf-bundled-krea2-identity-real'], null, 2),
                 },
                 {
                     id: 'wf-bundled-krea2-identity-2ref-anime',
                     name: 'Krea2 Identity 2ref Anime',
-                    json: JSON.stringify(oldV3Objects['wf-bundled-krea2-identity-2ref-anime'], null, 2),
+                    json: JSON.stringify(oldV4Objects['wf-bundled-krea2-identity-2ref-anime'], null, 2),
                 },
             ],
             comfyActiveWorkflowId: 'wf-bundled-krea2-identity-anime',
@@ -696,7 +803,7 @@ const oldInstall = {
                 {
                     id: 'wf-bundled-moss-snapref-house',
                     name: 'Moss SnapRef House',
-                    json: JSON.stringify(oldV3Objects['wf-bundled-moss-snapref-house'], null, 2),
+                    json: JSON.stringify(oldV4Objects['wf-bundled-moss-snapref-house'], null, 2),
                 },
             ],
             comfyActiveWorkflowId: 'wf-bundled-moss-snapref-house',
@@ -715,39 +822,47 @@ check('旧マーカー(1)でも Anima 同梱は1件だけ追加',
     [2, 'wf-bundled-anima-snapref-artist-asym']);
 check('旧マーカー(1)で既存 Krea2/Moss 同梱は重複追加しない',
     [oldInstall.krea2.comfyWorkflows.length, oldInstall.moss.comfyWorkflows.length], [4, 2]);
-check('旧マーカー(1)の既存 Krea2/Moss 同梱は同じ位置で v4 JSON に置換される',
+check('旧マーカー(1)の既存 Krea2/Moss 同梱は同じ位置で v5 JSON に置換される',
     [oldInstall.krea2.comfyWorkflows[1].json, oldInstall.krea2.comfyWorkflows[2].json,
         oldInstall.krea2.comfyWorkflows[3].json, oldInstall.moss.comfyWorkflows[1].json],
     [JSON.stringify(animeDef.object, null, 2), JSON.stringify(realDef.object, null, 2),
         JSON.stringify(twoRefDef.object, null, 2), JSON.stringify(mossDef.object, null, 2)]);
+check('旧マーカー(1)の置換エントリに bundledModel が入る',
+    [oldInstall.krea2.comfyWorkflows[1].bundledModel, oldInstall.krea2.comfyWorkflows[2].bundledModel,
+        oldInstall.krea2.comfyWorkflows[3].bundledModel, oldInstall.moss.comfyWorkflows[1].bundledModel],
+    [KREA2_ANIME_MODEL, KREA2_REAL_MODEL, KREA2_ANIME_MODEL, MOSS_MODEL]);
 check('旧マーカー(1)でもユーザーワークフローは無変更',
     [oldInstall.anima.comfyWorkflows[0], oldInstall.krea2.comfyWorkflows[0].json],
     [userWorkflow, userJson]);
-check('旧マーカー(1)でも Anima の値はプリセット由来へ',
+check('旧マーカー(1)でも Anima のパラメータは適用されるが使用中ユーザーのモデルは上書きしない',
     [oldInstall.anima.comfyModel, oldInstall.anima.comfySteps, oldInstall.anima.comfyNegativePrompt],
-    [animaDef.params.checkpoint, 20, animaDef.params.negative]);
+    ['old-anima.safetensors', 20, animaDef.params.negative]);
+check('旧マーカー(1)で使用中の Krea2/Moss はプリセット既定モデルになる',
+    [oldInstall.krea2.comfyModel, oldInstall.moss.comfyModel],
+    [KREA2_ANIME_MODEL, MOSS_MODEL]);
 const afterOldMarker = JSON.stringify(oldInstall);
 const oldMarkerSecond = engineApi.syncBundledPresetsWithVersion(oldInstall, oldMarkerSync.version);
 check('Anima 同梱は現行マーカーで復活・重複しない',
     [oldMarkerSecond.applied, oldMarkerSecond.changed, JSON.stringify(oldInstall)],
     [false, false, afterOldMarker]);
 
-// ── A3d: v3 → v4（未編集の前回同梱は差し替え、編集済みは保護して別名追加、Anima は不変） ──
-const oldV3Json = (id) => JSON.stringify(oldV3Objects[id], null, 2);
-const kreaV3Workflows = [animeDef, realDef, twoRefDef].map(def => ({
+// ── A3e: 未編集の v4 同梱は同じ位置・id・名前で v5 へ置換され、bundledModel が付く ──
+const oldV4Json = (id) => JSON.stringify(oldV4Objects[id], null, 2);
+const kreaV4Workflows = [animeDef, realDef, twoRefDef].map(def => ({
     id: def.id,
     name: def.name,
-    json: oldV3Json(def.id),
+    json: oldV4Json(def.id),
 }));
-const mossV3Workflow = { id: mossDef.id, name: mossDef.name, json: oldV3Json(mossDef.id) };
-const v3AnimaJson = JSON.stringify(animaDef.object, null, 2);
-const v3AnimaWorkflow = { id: animaDef.id, name: animaDef.name, json: v3AnimaJson };
+const mossV4Workflow = { id: mossDef.id, name: mossDef.name, json: oldV4Json(mossDef.id) };
+const v4AnimaJson = JSON.stringify(animaDef.object, null, 2);
+const v4AnimaWorkflow = { id: animaDef.id, name: animaDef.name, json: v4AnimaJson };
 
-const unmodifiedV3Install = {
+const unmodifiedV4Install = {
     anima: engineApi.createIllustrationEngineState({
         source: {
-            comfyWorkflows: [userWorkflow, v3AnimaWorkflow],
+            comfyWorkflows: [userWorkflow, v4AnimaWorkflow],
             comfyActiveWorkflowId: 'wf-user-krea',
+            comfyModel: 'manual-anima.safetensors',
             comfyVae: 'anima-old-vae.safetensors',
             comfyTextEncoder: 'anima-old-te.safetensors',
             comfyDenoise: 0.5,
@@ -756,8 +871,9 @@ const unmodifiedV3Install = {
     }),
     krea2: engineApi.createIllustrationEngineState({
         source: {
-            comfyWorkflows: [userWorkflow, ...kreaV3Workflows],
+            comfyWorkflows: [userWorkflow, ...kreaV4Workflows],
             comfyActiveWorkflowId: 'wf-user-krea',
+            comfyModel: 'manual-krea.safetensors',
             comfyVae: 'old-vae.safetensors',
             comfyTextEncoder: 'old-te.safetensors',
             comfyDenoise: 0.25,
@@ -766,8 +882,9 @@ const unmodifiedV3Install = {
     }),
     moss: engineApi.createIllustrationEngineState({
         source: {
-            comfyWorkflows: [userWorkflow, mossV3Workflow],
+            comfyWorkflows: [userWorkflow, mossV4Workflow],
             comfyActiveWorkflowId: 'wf-user-krea',
+            comfyModel: 'manual-moss.safetensors',
             comfyVae: 'old-moss-vae.safetensors',
             comfyTextEncoder: 'old-moss-te.safetensors',
             comfyDenoise: 0.5,
@@ -776,52 +893,94 @@ const unmodifiedV3Install = {
     }),
     h3: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
 };
-const v3Sync = engineApi.syncBundledPresetsWithVersion(unmodifiedV3Install, 3);
-check('v3 の未編集インストールは v4 へ同期される',
-    [v3Sync.applied, v3Sync.changed, v3Sync.version], [true, true, 4]);
-check('v3 の未編集 Krea2 3件は同じ位置・id・名前で v4 に置き換わる',
-    unmodifiedV3Install.krea2.comfyWorkflows,
+const v4Sync = engineApi.syncBundledPresetsWithVersion(unmodifiedV4Install, 4);
+check('v4 の未編集インストールは v5 へ同期される',
+    [v4Sync.applied, v4Sync.changed, v4Sync.version], [true, true, 5]);
+check('v4 の未編集 Krea2 3件は同じ位置・id・名前で v5 に置換され bundledModel が付く',
+    unmodifiedV4Install.krea2.comfyWorkflows,
     [userWorkflow, ...[animeDef, realDef, twoRefDef].map(def => ({
         id: def.id,
         name: def.name,
         json: JSON.stringify(def.object, null, 2),
+        bundledModel: EXPECTED_MODELS[def.id],
     }))]);
-check('v3 の未編集 Moss は同じ位置・id・名前で v4 に置き換わる',
-    unmodifiedV3Install.moss.comfyWorkflows,
-    [userWorkflow, { id: mossDef.id, name: mossDef.name, json: JSON.stringify(mossDef.object, null, 2) }]);
-check('v3→v4 で内容の変わらない Anima は触られない',
-    unmodifiedV3Install.anima.comfyWorkflows,
-    [userWorkflow, v3AnimaWorkflow]);
-check('v3 置換で Krea2/Moss のパラメータが既定値から再適用される',
+check('v4 の未編集 Moss は同じ位置・id・名前で v5 に置換され bundledModel が付く',
+    unmodifiedV4Install.moss.comfyWorkflows,
+    [userWorkflow, {
+        id: mossDef.id,
+        name: mossDef.name,
+        json: JSON.stringify(mossDef.object, null, 2),
+        bundledModel: MOSS_MODEL,
+    }]);
+check('v4→v5 でワークフロー内容の変わらない Anima は JSON を保ち bundledModel だけ付く',
+    unmodifiedV4Install.anima.comfyWorkflows,
+    [userWorkflow, {
+        id: animaDef.id,
+        name: animaDef.name,
+        json: v4AnimaJson,
+        bundledModel: ANIMA_MODEL,
+    }]);
+check('v4→v5 で置換された Krea2/Moss の非モデルパラメータは既定値から再適用される',
     [
-        unmodifiedV3Install.krea2.comfyVae, unmodifiedV3Install.krea2.comfyTextEncoder, unmodifiedV3Install.krea2.comfyDenoise,
-        unmodifiedV3Install.moss.comfyVae, unmodifiedV3Install.moss.comfyTextEncoder, unmodifiedV3Install.moss.comfyDenoise,
+        unmodifiedV4Install.krea2.comfyVae, unmodifiedV4Install.krea2.comfyTextEncoder, unmodifiedV4Install.krea2.comfyDenoise,
+        unmodifiedV4Install.moss.comfyVae, unmodifiedV4Install.moss.comfyTextEncoder, unmodifiedV4Install.moss.comfyDenoise,
     ],
     [
         animeDef.params.vae, animeDef.params.text_encoder, animeDef.params.denoise,
         mossDef.params.vae, mossDef.params.text_encoder, mossDef.params.denoise,
     ]);
-check('v3→v4 で Anima のパラメータは再適用されない',
-    [unmodifiedV3Install.anima.comfyVae, unmodifiedV3Install.anima.comfyTextEncoder, unmodifiedV3Install.anima.comfyDenoise],
+check('v4→v5 で Anima のパラメータは再適用されない',
+    [unmodifiedV4Install.anima.comfyVae, unmodifiedV4Install.anima.comfyTextEncoder, unmodifiedV4Install.anima.comfyDenoise],
     ['anima-old-vae.safetensors', 'anima-old-te.safetensors', 0.5]);
-check('v3 置換でも使用中のユーザーワークフローは変わらない',
-    [unmodifiedV3Install.krea2.comfyActiveWorkflowId, unmodifiedV3Install.moss.comfyActiveWorkflowId],
-    ['wf-user-krea', 'wf-user-krea']);
+check('v4→v5 でも使用中のユーザーワークフローと手動編集モデルは変わらない',
+    [unmodifiedV4Install.krea2.comfyActiveWorkflowId, unmodifiedV4Install.moss.comfyActiveWorkflowId,
+        unmodifiedV4Install.anima.comfyActiveWorkflowId,
+        unmodifiedV4Install.krea2.comfyModel, unmodifiedV4Install.moss.comfyModel, unmodifiedV4Install.anima.comfyModel],
+    ['wf-user-krea', 'wf-user-krea', 'wf-user-krea',
+        'manual-krea.safetensors', 'manual-moss.safetensors', 'manual-anima.safetensors']);
 
-// 編集済みの v3 同梱は残し、v4 を別名・別 id で追加する（Anima は不変なので追加しない）
-const editedKreaReal = JSON.parse(oldV3Json(realDef.id));
-editedKreaReal['8'].inputs.ref_boost = 9;
-const editedKreaRealJson = JSON.stringify(editedKreaReal, null, 2);
-const editedMoss = JSON.parse(oldV3Json(mossDef.id));
-editedMoss['12'].inputs.strength = 0.5;
-const editedMossJson = JSON.stringify(editedMoss, null, 2);
-const editedAnima = JSON.parse(v3AnimaJson);
-editedAnima['8'].inputs.strength = 0.9;
-const editedAnimaJson = JSON.stringify(editedAnima, null, 2);
-const editedV3Install = {
+// 使用中が Real のときは追加・同期で Anime のモデルに上書きされない（逆方向の確認）
+{
+    const activeRealInstall = {
+        anima: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
+        krea2: engineApi.createIllustrationEngineState({
+            source: {
+                comfyWorkflows: kreaV4Workflows.map(w => Object.assign({}, w)),
+                comfyActiveWorkflowId: realDef.id,
+                comfyModel: KREA2_ANIME_MODEL,
+            },
+            defaultWorkflows: false,
+        }),
+        moss: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
+        h3: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
+    };
+    engineApi.syncBundledPresetsWithVersion(activeRealInstall, 4);
+    check('v4→v5 で使用中が Real なら Anime ではなく Real の既定モデルになる',
+        [activeRealInstall.krea2.comfyActiveWorkflowId, activeRealInstall.krea2.comfyModel],
+        [realDef.id, KREA2_REAL_MODEL]);
+    // 既に v5 の状態で更に 2ref を足しても、使用中でない Anime/2ref のモデルにはならない
+    activeRealInstall.krea2.comfyWorkflows = activeRealInstall.krea2.comfyWorkflows.filter(w => w.id !== twoRefDef.id);
+    activeRealInstall.krea2.comfyModel = KREA2_ANIME_MODEL;
+    engineApi.addBundledPresetsToEngine(activeRealInstall.krea2, 'krea2');
+    check('Real 使用中に 2ref を追加しても Anime/2ref ではなく使用中の Real の既定モデルになる',
+        [activeRealInstall.krea2.comfyActiveWorkflowId, activeRealInstall.krea2.comfyModel],
+        [realDef.id, KREA2_REAL_MODEL]);
+}
+
+// 編集済みの v4 同梱は残し、v5 を別名・別 id で追加する（Anima は内容不変なので追加しない）
+const editedV4Real = JSON.parse(oldV4Json(realDef.id));
+editedV4Real['8'].inputs.ref_boost = 9;
+const editedV4RealJson = JSON.stringify(editedV4Real, null, 2);
+const editedV4Moss = JSON.parse(oldV4Json(mossDef.id));
+editedV4Moss['12'].inputs.strength = 0.5;
+const editedV4MossJson = JSON.stringify(editedV4Moss, null, 2);
+const editedV4Anima = JSON.parse(v4AnimaJson);
+editedV4Anima['8'].inputs.strength = 0.9;
+const editedV4AnimaJson = JSON.stringify(editedV4Anima, null, 2);
+const editedV4Install = {
     anima: engineApi.createIllustrationEngineState({
         source: {
-            comfyWorkflows: [userWorkflow, { id: animaDef.id, name: animaDef.name, json: editedAnimaJson }],
+            comfyWorkflows: [userWorkflow, { id: animaDef.id, name: animaDef.name, json: editedV4AnimaJson }],
             comfyActiveWorkflowId: 'wf-user-krea',
             comfyVae: 'anima-old-vae.safetensors',
         },
@@ -831,62 +990,69 @@ const editedV3Install = {
         source: {
             comfyWorkflows: [
                 userWorkflow,
-                kreaV3Workflows[0],
-                { id: realDef.id, name: realDef.name, json: editedKreaRealJson },
-                kreaV3Workflows[2],
+                kreaV4Workflows[0],
+                { id: realDef.id, name: realDef.name, json: editedV4RealJson },
+                kreaV4Workflows[2],
             ],
             comfyActiveWorkflowId: realDef.id,
+            comfyModel: 'manual-real.safetensors',
         },
         defaultWorkflows: false,
     }),
     moss: engineApi.createIllustrationEngineState({
         source: {
-            comfyWorkflows: [{ id: mossDef.id, name: mossDef.name, json: editedMossJson }],
+            comfyWorkflows: [{ id: mossDef.id, name: mossDef.name, json: editedV4MossJson }],
             comfyActiveWorkflowId: mossDef.id,
+            comfyModel: 'manual-moss.safetensors',
         },
         defaultWorkflows: false,
     }),
     h3: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
 };
-const editedV3Sync = engineApi.syncBundledPresetsWithVersion(editedV3Install, 3);
-check('v3 の編集済み同梱があっても changed=true', [editedV3Sync.applied, editedV3Sync.changed], [true, true]);
-check('編集済み v3 Krea2 Real は残り、未編集は同じ位置で置換、新版は別名・別 id で追加',
-    editedV3Install.krea2.comfyWorkflows.map(w => [w.id, w.name, w.json]),
+const editedV4Sync = engineApi.syncBundledPresetsWithVersion(editedV4Install, 4);
+check('v4 の編集済み同梱があっても changed=true', [editedV4Sync.applied, editedV4Sync.changed], [true, true]);
+check('編集済み v4 Krea2 Real は残り、未編集は同じ位置で置換、新版は別名・別 id で追加',
+    editedV4Install.krea2.comfyWorkflows.map(w => [w.id, w.name, w.json, w.bundledModel || null]),
     [
-        [userWorkflow.id, userWorkflow.name, userWorkflow.json],
-        [animeDef.id, animeDef.name, JSON.stringify(animeDef.object, null, 2)],
-        [realDef.id, realDef.name, editedKreaRealJson],
-        [twoRefDef.id, twoRefDef.name, JSON.stringify(twoRefDef.object, null, 2)],
-        [realDef.id + '-2', realDef.name + ' (2)', JSON.stringify(realDef.object, null, 2)],
+        [userWorkflow.id, userWorkflow.name, userWorkflow.json, null],
+        [animeDef.id, animeDef.name, JSON.stringify(animeDef.object, null, 2), KREA2_ANIME_MODEL],
+        [realDef.id, realDef.name, editedV4RealJson, null],
+        [twoRefDef.id, twoRefDef.name, JSON.stringify(twoRefDef.object, null, 2), KREA2_ANIME_MODEL],
+        [realDef.id + '-2', realDef.name + ' (2)', JSON.stringify(realDef.object, null, 2), KREA2_REAL_MODEL],
     ]);
-check('編集済み v3 Moss は残り、新版は別名・別 id で追加',
-    editedV3Install.moss.comfyWorkflows.map(w => [w.id, w.name, w.json]),
+check('編集済み v4 Moss は残り、新版は別名・別 id で追加',
+    editedV4Install.moss.comfyWorkflows.map(w => [w.id, w.name, w.json, w.bundledModel || null]),
     [
-        [mossDef.id, mossDef.name, editedMossJson],
-        [mossDef.id + '-2', mossDef.name + ' (2)', JSON.stringify(mossDef.object, null, 2)],
+        [mossDef.id, mossDef.name, editedV4MossJson, null],
+        [mossDef.id + '-2', mossDef.name + ' (2)', JSON.stringify(mossDef.object, null, 2), MOSS_MODEL],
     ]);
-check('v3 で内容の変わらない編集済み Anima は残り、新版を重複追加しない',
-    editedV3Install.anima.comfyWorkflows.map(w => [w.id, w.name, w.json]),
+check('v4 で内容の変わらない編集済み Anima は残り、新版を重複追加しない',
+    editedV4Install.anima.comfyWorkflows.map(w => [w.id, w.name, w.json, w.bundledModel || null]),
     [
-        [userWorkflow.id, userWorkflow.name, userWorkflow.json],
-        [animaDef.id, animaDef.name, editedAnimaJson],
+        [userWorkflow.id, userWorkflow.name, userWorkflow.json, null],
+        [animaDef.id, animaDef.name, editedV4AnimaJson, null],
     ]);
-check('編集済み v3 同梱の残存でも選択中ワークフローは奪わない',
-    [editedV3Install.krea2.comfyActiveWorkflowId, editedV3Install.moss.comfyActiveWorkflowId],
+check('編集済み v4 同梱の残存でも選択中ワークフローは奪わない',
+    [editedV4Install.krea2.comfyActiveWorkflowId, editedV4Install.moss.comfyActiveWorkflowId],
     [realDef.id, mossDef.id]);
-check('編集済み v3 同梱の追加でもパラメータはプリセット既定へ',
+check('編集済みの使用中エントリには bundledModel が付かず手動編集モデルも上書きされない',
+    [editedV4Install.krea2.comfyModel, editedV4Install.moss.comfyModel],
+    ['manual-real.safetensors', 'manual-moss.safetensors']);
+check('編集済み v4 同梱の追加でも非モデルパラメータはプリセット既定へ',
     [
-        editedV3Install.krea2.comfyVae, editedV3Install.krea2.comfyTextEncoder, editedV3Install.krea2.comfyDenoise,
-        editedV3Install.moss.comfyVae, editedV3Install.moss.comfyTextEncoder, editedV3Install.moss.comfyDenoise,
+        editedV4Install.krea2.comfyVae, editedV4Install.krea2.comfyTextEncoder, editedV4Install.krea2.comfyDenoise,
+        editedV4Install.moss.comfyVae, editedV4Install.moss.comfyTextEncoder, editedV4Install.moss.comfyDenoise,
     ],
     [
         animeDef.params.vae, animeDef.params.text_encoder, animeDef.params.denoise,
         mossDef.params.vae, mossDef.params.text_encoder, mossDef.params.denoise,
     ]);
-const editedV3After = JSON.stringify(editedV3Install);
-const editedV3Retry = engineApi.syncBundledPresetsWithVersion(editedV3Install, 3);
-check('同じ旧バージョン(3)で再同期しても v4 を重複追加しない',
-    [editedV3Retry.changed, JSON.stringify(editedV3Install)], [false, editedV3After]);
+check('編集済み v4 Anima のパラメータは再適用されない',
+    editedV4Install.anima.comfyVae, 'anima-old-vae.safetensors');
+const editedV4After = JSON.stringify(editedV4Install);
+const editedV4Retry = engineApi.syncBundledPresetsWithVersion(editedV4Install, 4);
+check('同じ旧バージョン(4)で再同期しても v5 を重複追加しない',
+    [editedV4Retry.changed, JSON.stringify(editedV4Install)], [false, editedV4After]);
 
 // ── UI 保存経路: 既定設定にバージョンマーカーがある ──────────
 checkTrue('既定設定に bundledPresetsVersion がある',

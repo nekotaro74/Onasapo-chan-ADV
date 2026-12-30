@@ -9188,7 +9188,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
         // LoRA: 各プリセットの loras は空。Krea2 は固定の Identity Edit LoRA の後段に、
         // Moss は UNET/CLIP の直後に、%loraN% / %lora_strN% を参照する Power Lora Loader を持つ。
         // Anima SnapRef も %loraN% / %lora_strN% を参照する Power Lora Loader を持つ。
-        const BUNDLED_PRESETS_VERSION = 4;
+        const BUNDLED_PRESETS_VERSION = 5;
         const BUNDLED_PRESETS_SETTING_KEY = 'bundledPresetsVersion';
         // ── シーンプロンプトのモデル別テンプレート（A4）────────────────
         // LINE風アプリへ登録済みの「既定（うみ作）」を正本としてそのまま移植する。
@@ -9211,6 +9211,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 "engine": "krea2",
                 "name": "Krea2 Identity Anime",
                 "params": {
+                    "model": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
                     "steps": 8,
                     "cfg": 1,
                     "width": 1024,
@@ -9227,7 +9228,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "1": {
                         "class_type": "UNETLoader",
                         "inputs": {
-                            "unet_name": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
+                            "unet_name": "%model%",
                             "weight_dtype": "default"
                         }
                     },
@@ -9441,6 +9442,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 "engine": "krea2",
                 "name": "Krea2 Identity Real",
                 "params": {
+                    "model": "Krea2\\kroma-v0.3-txtfusion-edition-turbo-int8-convrot-simple.safetensors",
                     "steps": 8,
                     "cfg": 1,
                     "width": 1024,
@@ -9457,7 +9459,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "1": {
                         "class_type": "UNETLoader",
                         "inputs": {
-                            "unet_name": "Krea2\\kroma-v0.3-txtfusion-edition-turbo-int8-convrot-simple.safetensors",
+                            "unet_name": "%model%",
                             "weight_dtype": "default"
                         }
                     },
@@ -9671,6 +9673,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 "engine": "krea2",
                 "name": "Krea2 Identity 2ref Anime",
                 "params": {
+                    "model": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
                     "steps": 8,
                     "cfg": 1,
                     "width": 1024,
@@ -9685,7 +9688,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "1": {
                         "class_type": "UNETLoader",
                         "inputs": {
-                            "unet_name": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
+                            "unet_name": "%model%",
                             "weight_dtype": "default"
                         }
                     },
@@ -9936,6 +9939,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 "engine": "moss",
                 "name": "Moss SnapRef House",
                 "params": {
+                    "model": "Moss Image\\CottonMoss_test_turbo.safetensors",
                     "steps": 50,
                     "cfg": 3,
                     "width": 1024,
@@ -9952,7 +9956,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "1": {
                         "class_type": "UNETLoader",
                         "inputs": {
-                            "unet_name": "Moss Image\\CottonMoss_test_turbo.safetensors",
+                            "unet_name": "%model%",
                             "weight_dtype": "default"
                         }
                     },
@@ -10130,7 +10134,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 "engine": "anima",
                 "name": "Anima SnapRef ArtistMix Asym (同梱・実績)",
                 "params": {
-                    "checkpoint": "Anima\\A21_絵師タグ対応学習_Fn-Mix-Anima-V4.1.safetensors",
+                    "model": "Anima\\A21_絵師タグ対応学習_Fn-Mix-Anima-V4.1.safetensors",
                     "text_encoder": "Anima\\qwen_3_06b_base.safetensors",
                     "vae": "qwen_image_vae.safetensors",
                     "denoise": 1.0,
@@ -10307,730 +10311,66 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 }
             }
         ];
-        // v3（A3c まで）の同梱ワークフロー（内容が変わった4件）。既存インストールの保存 JSON が
-        // これと完全に一致する（＝利用者が編集していない）ときだけ v4 へ置き換える。
-        // Anima SnapRef は v4 で内容が変わらないため、ここには含めない。
-        const BUNDLED_PRESETS_PREVIOUS_OBJECTS = {
-            "wf-bundled-krea2-identity-anime": {
-                "1": {
-                    "class_type": "UNETLoader",
-                    "inputs": {
-                        "unet_name": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
-                        "weight_dtype": "default"
-                    }
-                },
-                "2": {
-                    "class_type": "CLIPLoader",
-                    "inputs": {
-                        "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
-                        "type": "krea2",
-                        "device": "default"
-                    }
-                },
-                "3": {
-                    "class_type": "VAELoader",
-                    "inputs": {
-                        "vae_name": "qwen_image_vae.safetensors"
-                    }
-                },
-                "4": {
-                    "class_type": "LoraLoader",
-                    "inputs": {
-                        "model": [
-                            "1",
-                            0
-                        ],
-                        "clip": [
-                            "2",
-                            0
-                        ],
-                        "lora_name": "Krea2\\編集系\\krea2_identity_edit_v2.safetensors",
-                        "strength_model": 1,
-                        "strength_clip": 1
-                    }
-                },
-                "5": {
-                    "class_type": "LoadImage",
-                    "inputs": {
-                        "image": "%ref1%"
-                    }
-                },
-                "6": {
-                    "class_type": "VAEEncode",
-                    "inputs": {
-                        "pixels": [
-                            "5",
-                            0
-                        ],
-                        "vae": [
-                            "3",
-                            0
-                        ]
-                    }
-                },
-                "7": {
-                    "class_type": "EmptyLatentImage",
-                    "inputs": {
-                        "width": "%width%",
-                        "height": "%height%",
-                        "batch_size": 1
-                    }
-                },
-                "8": {
-                    "class_type": "Krea2EditModelPatch",
-                    "inputs": {
-                        "model": [
-                            "4",
-                            0
-                        ],
-                        "source_latent": [
-                            "6",
-                            0
-                        ],
-                        "vae": [
-                            "3",
-                            0
-                        ],
-                        "source_image": [
-                            "5",
-                            0
-                        ],
-                        "target_latent": [
-                            "7",
-                            0
-                        ],
-                        "ref_boost": 2,
-                        "ref_boost_a": 1,
-                        "fit_mode": "fit"
-                    }
-                },
-                "9": {
-                    "class_type": "Krea2EditGroundedEncode",
-                    "inputs": {
-                        "clip": [
-                            "4",
-                            1
-                        ],
-                        "image": [
-                            "5",
-                            0
-                        ],
-                        "prompt": "%prompt%",
-                        "grounding_px": 768,
-                        "system_prompt": ""
-                    }
-                },
-                "10": {
-                    "class_type": "Krea2EditGroundedEncode",
-                    "inputs": {
-                        "clip": [
-                            "4",
-                            1
-                        ],
-                        "image": [
-                            "5",
-                            0
-                        ],
-                        "prompt": "%negative_prompt%",
-                        "grounding_px": 768,
-                        "system_prompt": ""
-                    }
-                },
-                "11": {
-                    "class_type": "KSampler",
-                    "inputs": {
-                        "model": [
-                            "8",
-                            0
-                        ],
-                        "positive": [
-                            "9",
-                            0
-                        ],
-                        "negative": [
-                            "10",
-                            0
-                        ],
-                        "latent_image": [
-                            "7",
-                            0
-                        ],
-                        "seed": "%seed%",
-                        "steps": "%steps%",
-                        "cfg": "%cfg%",
-                        "sampler_name": "%sampler%",
-                        "scheduler": "%scheduler%",
-                        "denoise": 1
-                    }
-                },
-                "12": {
-                    "class_type": "VAEDecode",
-                    "inputs": {
-                        "samples": [
-                            "11",
-                            0
-                        ],
-                        "vae": [
-                            "3",
-                            0
-                        ]
-                    }
-                },
-                "13": {
-                    "class_type": "SaveImage",
-                    "inputs": {
-                        "images": [
-                            "12",
-                            0
-                        ],
-                        "filename_prefix": "LINEApp/_gen"
-                    }
-                }
-            },
-            "wf-bundled-krea2-identity-real": {
-                "1": {
-                    "class_type": "UNETLoader",
-                    "inputs": {
-                        "unet_name": "Krea2\\kroma-v0.3-txtfusion-edition-turbo-int8-convrot-simple.safetensors",
-                        "weight_dtype": "default"
-                    }
-                },
-                "2": {
-                    "class_type": "CLIPLoader",
-                    "inputs": {
-                        "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
-                        "type": "krea2",
-                        "device": "default"
-                    }
-                },
-                "3": {
-                    "class_type": "VAELoader",
-                    "inputs": {
-                        "vae_name": "qwen_image_vae.safetensors"
-                    }
-                },
-                "4": {
-                    "class_type": "LoraLoader",
-                    "inputs": {
-                        "model": [
-                            "1",
-                            0
-                        ],
-                        "clip": [
-                            "2",
-                            0
-                        ],
-                        "lora_name": "Krea2\\編集系\\krea2_identity_edit_v2.safetensors",
-                        "strength_model": 1,
-                        "strength_clip": 1
-                    }
-                },
-                "5": {
-                    "class_type": "LoadImage",
-                    "inputs": {
-                        "image": "%ref1%"
-                    }
-                },
-                "6": {
-                    "class_type": "VAEEncode",
-                    "inputs": {
-                        "pixels": [
-                            "5",
-                            0
-                        ],
-                        "vae": [
-                            "3",
-                            0
-                        ]
-                    }
-                },
-                "7": {
-                    "class_type": "EmptyLatentImage",
-                    "inputs": {
-                        "width": "%width%",
-                        "height": "%height%",
-                        "batch_size": 1
-                    }
-                },
-                "8": {
-                    "class_type": "Krea2EditModelPatch",
-                    "inputs": {
-                        "model": [
-                            "4",
-                            0
-                        ],
-                        "source_latent": [
-                            "6",
-                            0
-                        ],
-                        "vae": [
-                            "3",
-                            0
-                        ],
-                        "source_image": [
-                            "5",
-                            0
-                        ],
-                        "target_latent": [
-                            "7",
-                            0
-                        ],
-                        "ref_boost": 2,
-                        "ref_boost_a": 1,
-                        "fit_mode": "fit"
-                    }
-                },
-                "9": {
-                    "class_type": "Krea2EditGroundedEncode",
-                    "inputs": {
-                        "clip": [
-                            "4",
-                            1
-                        ],
-                        "image": [
-                            "5",
-                            0
-                        ],
-                        "prompt": "%prompt%",
-                        "grounding_px": 768,
-                        "system_prompt": ""
-                    }
-                },
-                "10": {
-                    "class_type": "Krea2EditGroundedEncode",
-                    "inputs": {
-                        "clip": [
-                            "4",
-                            1
-                        ],
-                        "image": [
-                            "5",
-                            0
-                        ],
-                        "prompt": "%negative_prompt%",
-                        "grounding_px": 768,
-                        "system_prompt": ""
-                    }
-                },
-                "11": {
-                    "class_type": "KSampler",
-                    "inputs": {
-                        "model": [
-                            "8",
-                            0
-                        ],
-                        "positive": [
-                            "9",
-                            0
-                        ],
-                        "negative": [
-                            "10",
-                            0
-                        ],
-                        "latent_image": [
-                            "7",
-                            0
-                        ],
-                        "seed": "%seed%",
-                        "steps": "%steps%",
-                        "cfg": "%cfg%",
-                        "sampler_name": "%sampler%",
-                        "scheduler": "%scheduler%",
-                        "denoise": 1
-                    }
-                },
-                "12": {
-                    "class_type": "VAEDecode",
-                    "inputs": {
-                        "samples": [
-                            "11",
-                            0
-                        ],
-                        "vae": [
-                            "3",
-                            0
-                        ]
-                    }
-                },
-                "13": {
-                    "class_type": "SaveImage",
-                    "inputs": {
-                        "images": [
-                            "12",
-                            0
-                        ],
-                        "filename_prefix": "LINEApp/_gen"
-                    }
-                }
-            },
-            "wf-bundled-krea2-identity-2ref-anime": {
-                "1": {
-                    "class_type": "UNETLoader",
-                    "inputs": {
-                        "unet_name": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
-                        "weight_dtype": "default"
-                    }
-                },
-                "2": {
-                    "class_type": "CLIPLoader",
-                    "inputs": {
-                        "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
-                        "type": "krea2",
-                        "device": "default"
-                    }
-                },
-                "3": {
-                    "class_type": "VAELoader",
-                    "inputs": {
-                        "vae_name": "qwen_image_vae.safetensors"
-                    }
-                },
-                "4": {
-                    "class_type": "LoraLoader",
-                    "inputs": {
-                        "model": [
-                            "1",
-                            0
-                        ],
-                        "clip": [
-                            "2",
-                            0
-                        ],
-                        "lora_name": "Krea2\\編集系\\krea2_identity_edit_v2.safetensors",
-                        "strength_model": 1,
-                        "strength_clip": 1
-                    }
-                },
-                "5": {
-                    "class_type": "LoadImage",
-                    "inputs": {
-                        "image": "%ref1%"
-                    }
-                },
-                "6": {
-                    "class_type": "VAEEncode",
-                    "inputs": {
-                        "pixels": [
-                            "5",
-                            0
-                        ],
-                        "vae": [
-                            "3",
-                            0
-                        ]
-                    }
-                },
-                "7": {
-                    "class_type": "LoadImage",
-                    "inputs": {
-                        "image": "%ref2%"
-                    }
-                },
-                "8": {
-                    "class_type": "VAEEncode",
-                    "inputs": {
-                        "pixels": [
-                            "7",
-                            0
-                        ],
-                        "vae": [
-                            "3",
-                            0
-                        ]
-                    }
-                },
-                "9": {
-                    "class_type": "EmptyLatentImage",
-                    "inputs": {
-                        "width": "%width%",
-                        "height": "%height%",
-                        "batch_size": 1
-                    }
-                },
-                "10": {
-                    "class_type": "Krea2EditModelPatch",
-                    "inputs": {
-                        "model": [
-                            "4",
-                            0
-                        ],
-                        "source_latent": [
-                            "6",
-                            0
-                        ],
-                        "source_latent_b": [
-                            "8",
-                            0
-                        ],
-                        "vae": [
-                            "3",
-                            0
-                        ],
-                        "source_image": [
-                            "5",
-                            0
-                        ],
-                        "source_image_b": [
-                            "7",
-                            0
-                        ],
-                        "target_latent": [
-                            "9",
-                            0
-                        ],
-                        "ref_boost": 2.5,
-                        "ref_boost_a": 1,
-                        "fit_mode": "fit",
-                        "ref_position": "beside (right of target)",
-                        "ref_position_a": "aligned (trained)"
-                    }
-                },
-                "11": {
-                    "class_type": "Krea2EditGroundedEncode",
-                    "inputs": {
-                        "clip": [
-                            "4",
-                            1
-                        ],
-                        "image": [
-                            "5",
-                            0
-                        ],
-                        "image_b": [
-                            "7",
-                            0
-                        ],
-                        "prompt": "%prompt%",
-                        "grounding_px": 768,
-                        "system_prompt": ""
-                    }
-                },
-                "12": {
-                    "class_type": "Krea2EditGroundedEncode",
-                    "inputs": {
-                        "clip": [
-                            "4",
-                            1
-                        ],
-                        "image": [
-                            "5",
-                            0
-                        ],
-                        "image_b": [
-                            "7",
-                            0
-                        ],
-                        "prompt": "%negative_prompt%",
-                        "grounding_px": 768,
-                        "system_prompt": ""
-                    }
-                },
-                "13": {
-                    "class_type": "KSampler",
-                    "inputs": {
-                        "model": [
-                            "10",
-                            0
-                        ],
-                        "positive": [
-                            "11",
-                            0
-                        ],
-                        "negative": [
-                            "12",
-                            0
-                        ],
-                        "latent_image": [
-                            "9",
-                            0
-                        ],
-                        "seed": "%seed%",
-                        "steps": "%steps%",
-                        "cfg": "%cfg%",
-                        "sampler_name": "euler",
-                        "scheduler": "simple",
-                        "denoise": 1
-                    }
-                },
-                "14": {
-                    "class_type": "VAEDecode",
-                    "inputs": {
-                        "samples": [
-                            "13",
-                            0
-                        ],
-                        "vae": [
-                            "3",
-                            0
-                        ]
-                    }
-                },
-                "15": {
-                    "class_type": "SaveImage",
-                    "inputs": {
-                        "images": [
-                            "14",
-                            0
-                        ],
-                        "filename_prefix": "LINEApp/_gen"
-                    }
-                }
-            },
-            "wf-bundled-moss-snapref-house": {
-                "1": {
-                    "class_type": "UNETLoader",
-                    "inputs": {
-                        "unet_name": "Moss Image\\CottonMoss_test_turbo.safetensors",
-                        "weight_dtype": "default"
-                    }
-                },
-                "2": {
-                    "class_type": "CLIPLoader",
-                    "inputs": {
-                        "clip_name": "Moss Image\\qwen3.5_9b_int8_convrot.safetensors",
-                        "type": "moss_image",
-                        "device": "default"
-                    }
-                },
-                "3": {
-                    "class_type": "VAELoader",
-                    "inputs": {
-                        "vae_name": "Moss Image\\flux2-vae_small.safetensors"
-                    }
-                },
-                "4": {
-                    "class_type": "CLIPTextEncode",
-                    "inputs": {
-                        "clip": [
-                            "2",
-                            0
-                        ],
-                        "text": "%prompt%"
-                    }
-                },
-                "5": {
-                    "class_type": "CLIPTextEncode",
-                    "inputs": {
-                        "clip": [
-                            "2",
-                            0
-                        ],
-                        "text": "%negative_prompt%"
-                    }
-                },
-                "7": {
-                    "class_type": "SkipLayerGuidanceDiTSimple",
-                    "inputs": {
-                        "model": [
-                            "1",
-                            0
-                        ],
-                        "double_layers": "",
-                        "single_layers": "32",
-                        "start_percent": 0,
-                        "end_percent": 1
-                    }
-                },
-                "8": {
-                    "class_type": "EmptyLatentImage",
-                    "inputs": {
-                        "width": "%width%",
-                        "height": "%height%",
-                        "batch_size": 1
-                    }
-                },
-                "9": {
-                    "class_type": "KSampler",
-                    "inputs": {
-                        "model": [
-                            "12",
-                            0
-                        ],
-                        "seed": "%seed%",
-                        "steps": "%steps%",
-                        "cfg": "%cfg%",
-                        "sampler_name": "%sampler%",
-                        "scheduler": "%scheduler%",
-                        "positive": [
-                            "4",
-                            0
-                        ],
-                        "negative": [
-                            "5",
-                            0
-                        ],
-                        "latent_image": [
-                            "8",
-                            0
-                        ],
-                        "denoise": 1
-                    }
-                },
-                "10": {
-                    "class_type": "VAEDecode",
-                    "inputs": {
-                        "samples": [
-                            "9",
-                            0
-                        ],
-                        "vae": [
-                            "14",
-                            0
-                        ]
-                    }
-                },
-                "11": {
-                    "class_type": "SaveImage",
-                    "inputs": {
-                        "images": [
-                            "10",
-                            0
-                        ],
-                        "filename_prefix": "LINEApp/_gen"
-                    }
-                },
-                "12": {
-                    "class_type": "SnapRefMoss",
-                    "inputs": {
-                        "model": [
-                            "7",
-                            0
-                        ],
-                        "vae": [
-                            "3",
-                            0
-                        ],
-                        "adapter": "snapref_moss_v1_pre1.safetensors",
-                        "strength": 1,
-                        "fidelity": 0.25,
-                        "reference_1": "%ref1%",
-                        "reference_2": "%ref2%",
-                        "weight_1": 1,
-                        "weight_2": 1
-                    }
-                },
-                "14": {
-                    "class_type": "MOSSFETVAELoader",
-                    "inputs": {
-                        "vae_name": "Moss Image\\mossfet_v2.safetensors"
-                    }
-                }
-            }
+        // v4（A3d まで）の同梱ワークフロー（内容が変わった4件）。既存インストールの保存 JSON が
+        // これと完全に一致する（＝利用者が編集していない）ときだけ v5 へ置き換える。
+        // Anima SnapRef は v5 でワークフロー内容が変わらないため、ここには含めない。
+        const BUNDLED_PRESET_V4_MODEL_BY_ID = {
+            "wf-bundled-krea2-identity-anime": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
+            "wf-bundled-krea2-identity-real": "Krea2\\kroma-v0.3-txtfusion-edition-turbo-int8-convrot-simple.safetensors",
+            "wf-bundled-krea2-identity-2ref-anime": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
+            "wf-bundled-moss-snapref-house": "Moss Image\\CottonMoss_test_turbo.safetensors"
         };
+        const BUNDLED_PRESETS_PREVIOUS_OBJECTS = {};
+        BUNDLED_ILLUSTRATION_PRESETS.forEach(def => {
+            if (!Object.prototype.hasOwnProperty.call(BUNDLED_PRESET_V4_MODEL_BY_ID, def.id)) return;
+            const previous = JSON.parse(JSON.stringify(def.object));
+            previous["1"].inputs.unet_name = BUNDLED_PRESET_V4_MODEL_BY_ID[def.id];
+            BUNDLED_PRESETS_PREVIOUS_OBJECTS[def.id] = previous;
+        });
         const BUNDLED_PRESETS_PREVIOUS_JSON_BY_ID = {};
         Object.keys(BUNDLED_PRESETS_PREVIOUS_OBJECTS).forEach(id => {
             BUNDLED_PRESETS_PREVIOUS_JSON_BY_ID[id] = JSON.stringify(BUNDLED_PRESETS_PREVIOUS_OBJECTS[id], null, 2);
         });
 
+        // 同梱プリセットの既定モデル（params.model。旧形式の checkpoint も受け付ける）
+        const bundledPresetModel = (def) => {
+            const params = def && def.params && typeof def.params === 'object' ? def.params : {};
+            if (typeof params.model === 'string' && params.model.trim()) return params.model;
+            if (typeof params.checkpoint === 'string' && params.checkpoint.trim()) return params.checkpoint;
+            return '';
+        };
         // 同梱プリセット 1 件を、エンジン状態のワークフロー一覧へ追加する（既存の id は触らない）
-        const buildBundledPresetRecord = (def, name) => ({
-            id: def.id,
-            name: name || def.name,
-            json: JSON.stringify(def.object, null, 2),
-        });
-        const applyBundledPresetParams = (engineState, params) => {
+        const buildBundledPresetRecord = (def, name) => {
+            const record = {
+                id: def.id,
+                name: name || def.name,
+                json: JSON.stringify(def.object, null, 2),
+            };
+            const model = bundledPresetModel(def);
+            if (model) record.bundledModel = model;
+            return record;
+        };
+        // 使用中ワークフローを切り替える唯一の純粋関数。切替先が同梱プリセットのときだけ
+        // そのエントリが持つ bundledModel をエンジンの comfyModel へ写す。
+        const switchActiveWorkflowPure = (engineState, workflowId) => {
+            if (!engineState || typeof engineState !== 'object') return false;
+            const previous = engineState.comfyActiveWorkflowId;
+            engineState.comfyActiveWorkflowId = workflowId;
+            if (previous === workflowId) return false;
+            const list = Array.isArray(engineState.comfyWorkflows) ? engineState.comfyWorkflows : [];
+            const workflow = list.find(item => item && item.id === workflowId);
+            if (!workflow || typeof workflow.bundledModel !== 'string' || !workflow.bundledModel.trim()) return false;
+            engineState.comfyModel = workflow.bundledModel;
+            return true;
+        };
+        const applyBundledPresetParams = (engineState, params, options) => {
             const p = params && typeof params === 'object' ? params : {};
-            if (typeof p.checkpoint === 'string' && p.checkpoint.trim()) engineState.comfyModel = p.checkpoint;
+            const includeModel = !options || options.includeModel !== false;
+            if (includeModel) {
+                const model = (typeof p.model === 'string' && p.model.trim()) ? p.model
+                    : (typeof p.checkpoint === 'string' && p.checkpoint.trim() ? p.checkpoint : '');
+                if (model) engineState.comfyModel = model;
+            }
             if (typeof p.negative === 'string') engineState.comfyNegativePrompt = p.negative;
             if (typeof p.vae === 'string' && p.vae.trim()) engineState.comfyVae = p.vae;
             if (typeof p.text_encoder === 'string' && p.text_encoder.trim()) engineState.comfyTextEncoder = p.text_encoder;
@@ -11059,9 +10399,11 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             const existingIds = new Set(engineState.comfyWorkflows.map(workflow => workflow && workflow.id));
             const existingNames = new Set(engineState.comfyWorkflows.map(workflow => workflow && workflow.name));
             let changed = false;
+            let contentChanged = false;
             let firstAddedId = '';
             defs.forEach(def => {
                 const currentJson = JSON.stringify(def.object, null, 2);
+                const defaultModel = bundledPresetModel(def);
                 const hasPrevious = Object.prototype.hasOwnProperty.call(BUNDLED_PRESETS_PREVIOUS_OBJECTS, def.id);
                 const previousObject = hasPrevious ? BUNDLED_PRESETS_PREVIOUS_OBJECTS[def.id] : def.object;
                 const previousJson = hasPrevious ? BUNDLED_PRESETS_PREVIOUS_JSON_BY_ID[def.id] : currentJson;
@@ -11075,11 +10417,19 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 };
                 const existing = engineState.comfyWorkflows.find(workflow => workflow && workflow.id === def.id);
                 if (existing) {
-                    if (matchesJson(existing.json, def.object, currentJson)) return;
+                    if (matchesJson(existing.json, def.object, currentJson)) {
+                        if (defaultModel && existing.bundledModel !== defaultModel) {
+                            existing.bundledModel = defaultModel;
+                            changed = true;
+                        }
+                        return;
+                    }
                     // 未編集の旧版同梱なら同じ id・同じ位置のまま新版へ差し替える
                     if (previousJson !== currentJson && matchesJson(existing.json, previousObject, previousJson)) {
                         existing.json = currentJson;
+                        if (defaultModel) existing.bundledModel = defaultModel;
                         changed = true;
+                        contentChanged = true;
                         return;
                     }
                     // 同梱内容が変わっていないプリセットの編集済みエントリは従来どおり触らない
@@ -11105,19 +10455,29 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 }
                 existingIds.add(id);
                 existingNames.add(name);
-                engineState.comfyWorkflows.push({
+                const record = {
                     id: id,
                     name: name,
                     json: currentJson,
-                });
+                };
+                if (defaultModel) record.bundledModel = defaultModel;
+                engineState.comfyWorkflows.push(record);
                 changed = true;
+                contentChanged = true;
                 if (!firstAddedId) firstAddedId = id;
             });
             if (!changed) return false;
-            // パラメータはそのエンジンの先頭プリセットに合わせる（Krea2 は Anime の値を代表にする）
-            applyBundledPresetParams(engineState, defs[0].params);
             if (!engineState.comfyActiveWorkflowId || !existingIds.has(engineState.comfyActiveWorkflowId)) {
                 engineState.comfyActiveWorkflowId = firstAddedId || defs[0].id;
+            }
+            // パラメータはそのエンジンの先頭プリセットに合わせる（Krea2 は Anime の値を代表にする）。
+            // ワークフロー本体が追加・差し替えされたときだけ再適用する（bundledModel だけ付けた場合は触らない）。
+            if (contentChanged) applyBundledPresetParams(engineState, defs[0].params, { includeModel: false });
+            // モデルは使用中ワークフローが同梱プリセットのときだけ、そのエントリの bundledModel を写す。
+            const activeWorkflow = engineState.comfyWorkflows.find(workflow =>
+                workflow && workflow.id === engineState.comfyActiveWorkflowId);
+            if (activeWorkflow && typeof activeWorkflow.bundledModel === 'string' && activeWorkflow.bundledModel.trim()) {
+                engineState.comfyModel = activeWorkflow.bundledModel;
             }
             return true;
         };
@@ -11197,7 +10557,9 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 while (usedNames.includes(name)) name = name + ' (2)';
                 usedIds.push(id);
                 usedNames.push(name);
-                list.push({ id: id, name: name, json: item.json });
+                const entry = { id: id, name: name, json: item.json };
+                if (typeof item.bundledModel === 'string' && item.bundledModel.trim()) entry.bundledModel = item.bundledModel;
+                list.push(entry);
             });
             let active = (typeof activeId === 'string') ? activeId : '';
             if (!list.some(workflow => workflow.id === active)) active = list.length ? list[0].id : '';
@@ -11283,6 +10645,14 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     defaultWorkflows: id === DEFAULT_ILLUSTRATION_ENGINE,
                 });
                 addBundledPresetsToEngine(engine, id);
+                // 初期ワークフローが同梱プリセットでないエンジン（anima は Turbo 既定）では、
+                // 従来どおり先頭プリセットのモデルを初期 comfyModel として残す（bundledModel は各エントリに保存済み）
+                const activeWorkflow = engine.comfyWorkflows.find(workflow =>
+                    workflow && workflow.id === engine.comfyActiveWorkflowId);
+                if (!engine.comfyModel && (!activeWorkflow || !activeWorkflow.bundledModel)) {
+                    const fallbackModel = bundledPresetModel(BUNDLED_ILLUSTRATION_PRESETS.find(def => def.engine === id));
+                    if (fallbackModel) engine.comfyModel = fallbackModel;
+                }
                 engines[id] = engine;
             });
             return engines;
@@ -13731,7 +13101,9 @@ const dbUtils = {
                     while (usedNames.includes(name)) name = name + ' (2)';
                     usedIds.push(id);
                     usedNames.push(name);
-                    list.push({ id: id, name: name, json: item.json });
+                    const entry = { id: id, name: name, json: item.json };
+                    if (typeof item.bundledModel === 'string' && item.bundledModel.trim()) entry.bundledModel = item.bundledModel;
+                    list.push(entry);
                 });
                 let active = (typeof activeId === 'string') ? activeId : '';
                 if (!list.some(workflow => workflow.id === active)) active = list.length ? list[0].id : '';
@@ -14606,7 +13978,8 @@ const dbUtils = {
                 const s = this.editorSettings();
                 const previous = s.comfyActiveWorkflowId;
                 if (previous && previous !== id) await this.snapshotLoraMemoryFor(previous);
-                s.comfyActiveWorkflowId = id;
+                // 同梱プリセットのエントリへ切り替えたときだけ、そのエントリの bundledModel を comfyModel へ写す
+                switchActiveWorkflowPure(s, id);
             },
 
             // 使用中のワークフローに合わせた LoRA の処理をまとめた入口。
@@ -14617,6 +13990,7 @@ const dbUtils = {
                 // LoRA の検出は編集欄の JSON で見る。切り替え直後に編集欄が前のワークフローのままだと、
                 // 前の JSON で判定してスロットを無効にしてしまうので、先に編集欄へ反映する
                 this.renderEditor();
+                if (this.choices) this.renderTokenDropdowns();
                 const changed = await this.applyLoraSlotsForActiveWorkflow();
                 this.ensureLoraChoices();
                 return changed;
@@ -14700,6 +14074,9 @@ const dbUtils = {
                     name: this.uniqueName(workflow.name + ' のコピー'),
                     json: workflow.json,
                 };
+                if (typeof workflow.bundledModel === 'string' && workflow.bundledModel.trim()) {
+                    copy.bundledModel = workflow.bundledModel;
+                }
                 // 複製元が覚えていた LoRA はコピーにも引き継ぐ（未設定のまま増やさない）
                 const remembered = this.getLoraMemory(workflow.id);
                 const s = this.editorSettings();
