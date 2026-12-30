@@ -8440,6 +8440,49 @@ font-size: 1.142em !important;
 
                         <details style="margin-top: 10px; border: 1px solid var(--border-tertiary); border-radius: 5px;">
                             <summary style="cursor: pointer; font-size: 13px; padding: 8px; font-weight: bold; color: var(--text-secondary);">
+                                参照・編集パラメータ
+                            </summary>
+                            <div style="padding: 10px; padding-top: 5px;">
+                                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                    <div style="flex: 1 1 120px;">
+                                        <label for="comfy-ref-strength">strength (%ref_strength%):</label>
+                                        <input type="number" id="comfy-ref-strength" min="0" max="20" step="0.01">
+                                    </div>
+                                    <div style="flex: 1 1 120px;">
+                                        <label for="comfy-ref-fidelity">fidelity (%ref_fidelity%):</label>
+                                        <input type="number" id="comfy-ref-fidelity" min="0" max="20" step="0.01">
+                                    </div>
+                                    <div style="flex: 1 1 120px;">
+                                        <label for="comfy-ref-strength2">strength_2 (%ref_strength2%):</label>
+                                        <input type="number" id="comfy-ref-strength2" min="0" max="20" step="0.01">
+                                    </div>
+                                    <div style="flex: 1 1 120px;">
+                                        <label for="comfy-ref-weight1">weight_1 (%ref_weight1%):</label>
+                                        <input type="number" id="comfy-ref-weight1" min="0" max="20" step="0.01">
+                                    </div>
+                                    <div style="flex: 1 1 120px;">
+                                        <label for="comfy-ref-weight2">weight_2 (%ref_weight2%):</label>
+                                        <input type="number" id="comfy-ref-weight2" min="0" max="20" step="0.01">
+                                    </div>
+                                    <div style="flex: 1 1 120px;">
+                                        <label for="comfy-ref-boost">ref_boost (%ref_boost%):</label>
+                                        <input type="number" id="comfy-ref-boost" min="0" max="20" step="0.01">
+                                    </div>
+                                    <div style="flex: 1 1 120px;">
+                                        <label for="comfy-ref-boost-a">ref_boost_a (%ref_boost_a%):</label>
+                                        <input type="number" id="comfy-ref-boost-a" min="0" max="20" step="0.01">
+                                    </div>
+                                </div>
+                                <p style="font-size: 11px; color: var(--text-secondary); margin-top: 8px; margin-bottom: 0;">
+                                    ※ SnapRef / Identity Edit ノードのパラメータです。同梱ワークフローの
+                                    <code>%ref_strength%</code> などのプレースホルダへ数値として入ります。
+                                    同梱プリセットを切り替えると、そのプリセットの既定値に戻ります。
+                                </p>
+                            </div>
+                        </details>
+
+                        <details style="margin-top: 10px; border: 1px solid var(--border-tertiary); border-radius: 5px;">
+                            <summary style="cursor: pointer; font-size: 13px; padding: 8px; font-weight: bold; color: var(--text-secondary);">
                                 LoRA（最大4個）
                             </summary>
                             <div style="padding: 10px; padding-top: 5px;">
@@ -8976,6 +9019,14 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
         const DEFAULT_COMFY_STEPS = 8;
         const DEFAULT_COMFY_CFG = 1;
         const DEFAULT_COMFY_DENOISE = 1;
+        // 参照画像 / Identity Edit 系ノードのパラメータ既定値（A5a）
+        const DEFAULT_COMFY_REF_STRENGTH = 1.0;
+        const DEFAULT_COMFY_REF_FIDELITY = 0.5;
+        const DEFAULT_COMFY_REF_STRENGTH2 = 1.0;
+        const DEFAULT_COMFY_REF_WEIGHT1 = 1.0;
+        const DEFAULT_COMFY_REF_WEIGHT2 = 1.0;
+        const DEFAULT_COMFY_REF_BOOST = 2.0;
+        const DEFAULT_COMFY_REF_BOOST_A = 1.0;
         const DEFAULT_COMFY_CLIP_SKIP = 1;
         const DEFAULT_COMFY_TIMEOUT_MS = 180000;
         const DEFAULT_COMFY_POLL_INTERVAL_MS = 1500;
@@ -9188,7 +9239,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
         // LoRA: 各プリセットの loras は空。Krea2 は固定の Identity Edit LoRA の後段に、
         // Moss は UNET/CLIP の直後に、%loraN% / %lora_strN% を参照する Power Lora Loader を持つ。
         // Anima SnapRef も %loraN% / %lora_strN% を参照する Power Lora Loader を持つ。
-        const BUNDLED_PRESETS_VERSION = 5;
+        const BUNDLED_PRESETS_VERSION = 6;
         const BUNDLED_PRESETS_SETTING_KEY = 'bundledPresetsVersion';
         // ── シーンプロンプトのモデル別テンプレート（A4）────────────────
         // LINE風アプリへ登録済みの「既定（うみ作）」を正本としてそのまま移植する。
@@ -9222,6 +9273,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "vae": "qwen_image_vae.safetensors",
                     "denoise": 1.0,
                     "negative": "worst quality, low quality, bad anatomy, extra fingers, missing fingers, fused fingers, mutated hands, deformed, blurry, watermark, text, photorealistic, realistic, 3d, cgi",
+                    "ref_boost": 2,
+                    "ref_boost_a": 1,
                     "loras": []
                 },
                 "object": {
@@ -9312,8 +9365,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                                 "7",
                                 0
                             ],
-                            "ref_boost": 2,
-                            "ref_boost_a": 1,
+                            "ref_boost": "%ref_boost%",
+                            "ref_boost_a": "%ref_boost_a%",
                             "fit_mode": "fit"
                         }
                     },
@@ -9453,6 +9506,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "vae": "qwen_image_vae.safetensors",
                     "denoise": 1.0,
                     "negative": "worst quality, low quality, bad anatomy, extra fingers, missing fingers, fused fingers, mutated hands, deformed, blurry, watermark, text, anime, illustration, painting, doll-like skin, plastic skin",
+                    "ref_boost": 2,
+                    "ref_boost_a": 1,
                     "loras": []
                 },
                 "object": {
@@ -9543,8 +9598,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                                 "7",
                                 0
                             ],
-                            "ref_boost": 2,
-                            "ref_boost_a": 1,
+                            "ref_boost": "%ref_boost%",
+                            "ref_boost_a": "%ref_boost_a%",
                             "fit_mode": "fit"
                         }
                     },
@@ -9682,6 +9737,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "vae": "qwen_image_vae.safetensors",
                     "denoise": 1.0,
                     "negative": "worst quality, low quality, bad anatomy, extra fingers, missing fingers, fused fingers, mutated hands, deformed, blurry, watermark, text, duplicate person, same face twice",
+                    "ref_boost": 2.5,
+                    "ref_boost_a": 1,
                     "loras": []
                 },
                 "object": {
@@ -9799,8 +9856,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                                 "9",
                                 0
                             ],
-                            "ref_boost": 2.5,
-                            "ref_boost_a": 1,
+                            "ref_boost": "%ref_boost%",
+                            "ref_boost_a": "%ref_boost_a%",
                             "fit_mode": "fit",
                             "ref_position": "beside (right of target)",
                             "ref_position_a": "aligned (trained)"
@@ -9950,6 +10007,10 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "vae": "Moss Image\\flux2-vae_small.safetensors",
                     "denoise": 1.0,
                     "negative": "worst quality, bad anatomy, watermark, photorealistic, realistic, 3d, cgi, gibberish text, small text, tiny letters, narration box, caption box, text box, signs, miniskirt, masculine hands",
+                    "strength": 1,
+                    "fidelity": 0.25,
+                    "weight_1": 1,
+                    "weight_2": 1,
                     "loras": []
                 },
                 "object": {
@@ -10077,12 +10138,12 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                                 0
                             ],
                             "adapter": "snapref_moss_v1_pre1.safetensors",
-                            "strength": 1,
-                            "fidelity": 0.25,
+                            "strength": "%ref_strength%",
+                            "fidelity": "%ref_fidelity%",
                             "reference_1": "%ref1%",
                             "reference_2": "%ref2%",
-                            "weight_1": 1,
-                            "weight_2": 1
+                            "weight_1": "%ref_weight1%",
+                            "weight_2": "%ref_weight2%"
                         }
                     },
                     "14": {
@@ -10145,6 +10206,9 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "width": 832,
                     "height": 1216,
                     "negative": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, bad anatomy, bad hands, extra arms, extra fingers, missing fingers, watermark, signature, text",
+                    "strength": 0.75,
+                    "fidelity": 0.5,
+                    "strength_2": 1.0,
                     "loras": []
                 },
                 "object": {
@@ -10216,10 +10280,10 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                             "reference": "%ref1%",
                             "reference_2": "%ref2%",
                             "mode": "Character & Style",
-                            "strength": 0.75,
-                            "fidelity": 0.5,
+                            "strength": "%ref_strength%",
+                            "fidelity": "%ref_fidelity%",
                             "two_characters": true,
-                            "strength_2": 1
+                            "strength_2": "%ref_strength2%"
                         }
                     },
                     "9": {
@@ -10311,20 +10375,26 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 }
             }
         ];
-        // v4（A3d まで）の同梱ワークフロー（内容が変わった4件）。既存インストールの保存 JSON が
-        // これと完全に一致する（＝利用者が編集していない）ときだけ v5 へ置き換える。
-        // Anima SnapRef は v5 でワークフロー内容が変わらないため、ここには含めない。
-        const BUNDLED_PRESET_V4_MODEL_BY_ID = {
-            "wf-bundled-krea2-identity-anime": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
-            "wf-bundled-krea2-identity-real": "Krea2\\kroma-v0.3-txtfusion-edition-turbo-int8-convrot-simple.safetensors",
-            "wf-bundled-krea2-identity-2ref-anime": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
-            "wf-bundled-moss-snapref-house": "Moss Image\\CottonMoss_test_turbo.safetensors"
+        // v5（A3e まで）の同梱ワークフロー。A5a で SnapRef / Identity Edit のパラメータを
+        // プレースホルダ化したため全5件の内容が変わる。既存インストールの保存 JSON が
+        // これと完全に一致する（＝利用者が編集していない）ときだけ v6 へ置き換える。
+        const BUNDLED_PRESET_V5_REF_VALUES_BY_ID = {
+            "wf-bundled-krea2-identity-anime": { "8": { "ref_boost": 2, "ref_boost_a": 1 } },
+            "wf-bundled-krea2-identity-real": { "8": { "ref_boost": 2, "ref_boost_a": 1 } },
+            "wf-bundled-krea2-identity-2ref-anime": { "10": { "ref_boost": 2.5, "ref_boost_a": 1 } },
+            "wf-bundled-moss-snapref-house": { "12": { "strength": 1, "fidelity": 0.25, "weight_1": 1, "weight_2": 1 } },
+            "wf-bundled-anima-snapref-artist-asym": { "8": { "strength": 0.75, "fidelity": 0.5, "strength_2": 1 } }
         };
         const BUNDLED_PRESETS_PREVIOUS_OBJECTS = {};
         BUNDLED_ILLUSTRATION_PRESETS.forEach(def => {
-            if (!Object.prototype.hasOwnProperty.call(BUNDLED_PRESET_V4_MODEL_BY_ID, def.id)) return;
+            if (!Object.prototype.hasOwnProperty.call(BUNDLED_PRESET_V5_REF_VALUES_BY_ID, def.id)) return;
             const previous = JSON.parse(JSON.stringify(def.object));
-            previous["1"].inputs.unet_name = BUNDLED_PRESET_V4_MODEL_BY_ID[def.id];
+            const revertNodes = BUNDLED_PRESET_V5_REF_VALUES_BY_ID[def.id];
+            Object.keys(revertNodes).forEach(nodeId => {
+                const target = previous[nodeId];
+                if (!target || !target.inputs) return;
+                Object.assign(target.inputs, revertNodes[nodeId]);
+            });
             BUNDLED_PRESETS_PREVIOUS_OBJECTS[def.id] = previous;
         });
         const BUNDLED_PRESETS_PREVIOUS_JSON_BY_ID = {};
@@ -10339,6 +10409,32 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             if (typeof params.checkpoint === 'string' && params.checkpoint.trim()) return params.checkpoint;
             return '';
         };
+        // 同梱プリセットの参照・編集パラメータ（params 上のキー名）。エントリへ保存して
+        // ワークフロー切替時に applyBundledPresetParams と同じ写像でエンジン状態へ適用する。
+        const BUNDLED_REF_PARAM_KEYS = ['strength', 'fidelity', 'strength_2', 'weight_1', 'weight_2', 'ref_boost', 'ref_boost_a'];
+        const bundledPresetRefParams = (def) => {
+            const params = def && def.params && typeof def.params === 'object' ? def.params : {};
+            const out = {};
+            BUNDLED_REF_PARAM_KEYS.forEach(key => {
+                const raw = params[key];
+                if (raw === undefined || raw === null || raw === '') return;
+                const value = Number(raw);
+                if (Number.isFinite(value)) out[key] = value;
+            });
+            return out;
+        };
+        const cloneBundledParams = (raw) => {
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+            const out = {};
+            BUNDLED_REF_PARAM_KEYS.forEach(key => {
+                if (!Object.prototype.hasOwnProperty.call(raw, key)) return;
+                const value = raw[key];
+                if (value === undefined || value === null || value === '') return;
+                const num = Number(value);
+                if (Number.isFinite(num)) out[key] = num;
+            });
+            return Object.keys(out).length ? out : null;
+        };
         // 同梱プリセット 1 件を、エンジン状態のワークフロー一覧へ追加する（既存の id は触らない）
         const buildBundledPresetRecord = (def, name) => {
             const record = {
@@ -10348,10 +10444,13 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             };
             const model = bundledPresetModel(def);
             if (model) record.bundledModel = model;
+            const bundledParams = bundledPresetRefParams(def);
+            if (Object.keys(bundledParams).length) record.bundledParams = bundledParams;
             return record;
         };
         // 使用中ワークフローを切り替える唯一の純粋関数。切替先が同梱プリセットのときだけ
-        // そのエントリが持つ bundledModel をエンジンの comfyModel へ写す。
+        // そのエントリが持つ bundledModel と bundledParams をエンジン状態へ写す。
+        // 同じワークフローの再選択では手動編集を保持する。
         const switchActiveWorkflowPure = (engineState, workflowId) => {
             if (!engineState || typeof engineState !== 'object') return false;
             const previous = engineState.comfyActiveWorkflowId;
@@ -10359,9 +10458,18 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             if (previous === workflowId) return false;
             const list = Array.isArray(engineState.comfyWorkflows) ? engineState.comfyWorkflows : [];
             const workflow = list.find(item => item && item.id === workflowId);
-            if (!workflow || typeof workflow.bundledModel !== 'string' || !workflow.bundledModel.trim()) return false;
-            engineState.comfyModel = workflow.bundledModel;
-            return true;
+            if (!workflow) return false;
+            let applied = false;
+            if (typeof workflow.bundledModel === 'string' && workflow.bundledModel.trim()) {
+                engineState.comfyModel = workflow.bundledModel;
+                applied = true;
+            }
+            const bundledParams = cloneBundledParams(workflow.bundledParams);
+            if (bundledParams) {
+                applyBundledPresetParams(engineState, bundledParams, { includeModel: false });
+                applied = true;
+            }
+            return applied;
         };
         const applyBundledPresetParams = (engineState, params, options) => {
             const p = params && typeof params === 'object' ? params : {};
@@ -10376,6 +10484,25 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             if (typeof p.text_encoder === 'string' && p.text_encoder.trim()) engineState.comfyTextEncoder = p.text_encoder;
             const denoiseValue = parseFloat(p.denoise);
             if (Number.isFinite(denoiseValue)) engineState.comfyDenoise = denoiseValue;
+            const refNumber = (key) => {
+                const raw = p[key];
+                if (raw === undefined || raw === null || raw === '') return null;
+                const value = Number(raw);
+                return Number.isFinite(value) ? value : null;
+            };
+            const refFields = [
+                ['strength', 'comfyRefStrength'],
+                ['fidelity', 'comfyRefFidelity'],
+                ['strength_2', 'comfyRefStrength2'],
+                ['weight_1', 'comfyRefWeight1'],
+                ['weight_2', 'comfyRefWeight2'],
+                ['ref_boost', 'comfyRefBoost'],
+                ['ref_boost_a', 'comfyRefBoostA'],
+            ];
+            refFields.forEach(([paramKey, stateKey]) => {
+                const value = refNumber(paramKey);
+                if (value !== null) engineState[stateKey] = value;
+            });
             const dimensionsChanged = Number.isFinite(Number(p.width)) || Number.isFinite(Number(p.height));
             if (Number.isFinite(Number(p.width))) engineState.comfyWidth = Number(p.width);
             if (Number.isFinite(Number(p.height))) engineState.comfyHeight = Number(p.height);
@@ -10404,6 +10531,15 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             defs.forEach(def => {
                 const currentJson = JSON.stringify(def.object, null, 2);
                 const defaultModel = bundledPresetModel(def);
+                const defaultRefParams = bundledPresetRefParams(def);
+                const hasDefaultRefParams = Object.keys(defaultRefParams).length > 0;
+                const assignDefaultParams = (record) => {
+                    if (!hasDefaultRefParams) return false;
+                    const current = cloneBundledParams(record.bundledParams);
+                    if (JSON.stringify(current) === JSON.stringify(defaultRefParams)) return false;
+                    record.bundledParams = Object.assign({}, defaultRefParams);
+                    return true;
+                };
                 const hasPrevious = Object.prototype.hasOwnProperty.call(BUNDLED_PRESETS_PREVIOUS_OBJECTS, def.id);
                 const previousObject = hasPrevious ? BUNDLED_PRESETS_PREVIOUS_OBJECTS[def.id] : def.object;
                 const previousJson = hasPrevious ? BUNDLED_PRESETS_PREVIOUS_JSON_BY_ID[def.id] : currentJson;
@@ -10422,12 +10558,14 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                             existing.bundledModel = defaultModel;
                             changed = true;
                         }
+                        if (assignDefaultParams(existing)) changed = true;
                         return;
                     }
                     // 未編集の旧版同梱なら同じ id・同じ位置のまま新版へ差し替える
                     if (previousJson !== currentJson && matchesJson(existing.json, previousObject, previousJson)) {
                         existing.json = currentJson;
                         if (defaultModel) existing.bundledModel = defaultModel;
+                        assignDefaultParams(existing);
                         changed = true;
                         contentChanged = true;
                         return;
@@ -10461,6 +10599,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     json: currentJson,
                 };
                 if (defaultModel) record.bundledModel = defaultModel;
+                if (hasDefaultRefParams) record.bundledParams = Object.assign({}, defaultRefParams);
                 engineState.comfyWorkflows.push(record);
                 changed = true;
                 contentChanged = true;
@@ -10473,11 +10612,16 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             // パラメータはそのエンジンの先頭プリセットに合わせる（Krea2 は Anime の値を代表にする）。
             // ワークフロー本体が追加・差し替えされたときだけ再適用する（bundledModel だけ付けた場合は触らない）。
             if (contentChanged) applyBundledPresetParams(engineState, defs[0].params, { includeModel: false });
-            // モデルは使用中ワークフローが同梱プリセットのときだけ、そのエントリの bundledModel を写す。
+            // モデルと参照・編集パラメータは使用中ワークフローが同梱プリセットのときだけ、
+            // そのエントリの bundledModel / bundledParams を写す。
             const activeWorkflow = engineState.comfyWorkflows.find(workflow =>
                 workflow && workflow.id === engineState.comfyActiveWorkflowId);
-            if (activeWorkflow && typeof activeWorkflow.bundledModel === 'string' && activeWorkflow.bundledModel.trim()) {
-                engineState.comfyModel = activeWorkflow.bundledModel;
+            if (activeWorkflow) {
+                if (typeof activeWorkflow.bundledModel === 'string' && activeWorkflow.bundledModel.trim()) {
+                    engineState.comfyModel = activeWorkflow.bundledModel;
+                }
+                const activeRefParams = cloneBundledParams(activeWorkflow.bundledParams);
+                if (activeRefParams) applyBundledPresetParams(engineState, activeRefParams, { includeModel: false });
             }
             return true;
         };
@@ -10542,6 +10686,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             'comfyResolutionPreset', 'comfyWidth', 'comfyHeight', 'comfySteps', 'comfyCfg',
             'comfyDenoise', 'comfyClipSkip', 'comfySeed', 'comfyTimeoutMs', 'comfyPollIntervalMs',
             'comfyMaxImageEdge', 'comfyMaxImageBytes', 'comfyLoras', 'comfyLoraMemory',
+            'comfyRefStrength', 'comfyRefFidelity', 'comfyRefStrength2',
+            'comfyRefWeight1', 'comfyRefWeight2', 'comfyRefBoost', 'comfyRefBoostA',
         ];
         const normalizeWorkflowListPure = (rawList, activeId) => {
             const list = [];
@@ -10559,6 +10705,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 usedNames.push(name);
                 const entry = { id: id, name: name, json: item.json };
                 if (typeof item.bundledModel === 'string' && item.bundledModel.trim()) entry.bundledModel = item.bundledModel;
+                const bundledParams = cloneBundledParams(item.bundledParams);
+                if (bundledParams) entry.bundledParams = bundledParams;
                 list.push(entry);
             });
             let active = (typeof activeId === 'string') ? activeId : '';
@@ -10626,6 +10774,13 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 comfySteps: numberValue('comfySteps', DEFAULT_COMFY_STEPS),
                 comfyCfg: numberValue('comfyCfg', DEFAULT_COMFY_CFG),
                 comfyDenoise: numberValue('comfyDenoise', DEFAULT_COMFY_DENOISE),
+                comfyRefStrength: numberValue('comfyRefStrength', DEFAULT_COMFY_REF_STRENGTH),
+                comfyRefFidelity: numberValue('comfyRefFidelity', DEFAULT_COMFY_REF_FIDELITY),
+                comfyRefStrength2: numberValue('comfyRefStrength2', DEFAULT_COMFY_REF_STRENGTH2),
+                comfyRefWeight1: numberValue('comfyRefWeight1', DEFAULT_COMFY_REF_WEIGHT1),
+                comfyRefWeight2: numberValue('comfyRefWeight2', DEFAULT_COMFY_REF_WEIGHT2),
+                comfyRefBoost: numberValue('comfyRefBoost', DEFAULT_COMFY_REF_BOOST),
+                comfyRefBoostA: numberValue('comfyRefBoostA', DEFAULT_COMFY_REF_BOOST_A),
                 comfyClipSkip: numberValue('comfyClipSkip', DEFAULT_COMFY_CLIP_SKIP),
                 comfySeed: numberValue('comfySeed', -1),
                 comfyTimeoutMs: numberValue('comfyTimeoutMs', DEFAULT_COMFY_TIMEOUT_MS),
@@ -11206,6 +11361,13 @@ elevationHoverOption: document.getElementById('elevation-hover-option'),
             comfyStepsInput: document.getElementById('comfy-steps'),
             comfyCfgInput: document.getElementById('comfy-cfg'),
             comfyDenoiseInput: document.getElementById('comfy-denoise'),
+            comfyRefStrengthInput: document.getElementById('comfy-ref-strength'),
+            comfyRefFidelityInput: document.getElementById('comfy-ref-fidelity'),
+            comfyRefStrength2Input: document.getElementById('comfy-ref-strength2'),
+            comfyRefWeight1Input: document.getElementById('comfy-ref-weight1'),
+            comfyRefWeight2Input: document.getElementById('comfy-ref-weight2'),
+            comfyRefBoostInput: document.getElementById('comfy-ref-boost'),
+            comfyRefBoostAInput: document.getElementById('comfy-ref-boost-a'),
             comfyClipSkipInput: document.getElementById('comfy-clip-skip'),
             comfySeedInput: document.getElementById('comfy-seed'),
             comfyTimeoutMsInput: document.getElementById('comfy-timeout-ms'),
@@ -11493,6 +11655,13 @@ geminiIncludeThoughts: false,
                 comfySteps: DEFAULT_COMFY_STEPS,
                 comfyCfg: DEFAULT_COMFY_CFG,
                 comfyDenoise: DEFAULT_COMFY_DENOISE,
+                comfyRefStrength: DEFAULT_COMFY_REF_STRENGTH,
+                comfyRefFidelity: DEFAULT_COMFY_REF_FIDELITY,
+                comfyRefStrength2: DEFAULT_COMFY_REF_STRENGTH2,
+                comfyRefWeight1: DEFAULT_COMFY_REF_WEIGHT1,
+                comfyRefWeight2: DEFAULT_COMFY_REF_WEIGHT2,
+                comfyRefBoost: DEFAULT_COMFY_REF_BOOST,
+                comfyRefBoostA: DEFAULT_COMFY_REF_BOOST_A,
                 comfyClipSkip: DEFAULT_COMFY_CLIP_SKIP,
                 comfySeed: -1, // -1 で毎回ランダム
                 comfyTimeoutMs: DEFAULT_COMFY_TIMEOUT_MS,
@@ -12903,6 +13072,8 @@ const dbUtils = {
                 return [
                     'prompt', 'negative_prompt', 'model', 'vae', 'text_encoder', 'sampler', 'scheduler',
                     'steps', 'cfg', 'denoise', 'clip_skip', 'width', 'height', 'seed',
+                    'ref_strength', 'ref_fidelity', 'ref_strength2', 'ref_weight1', 'ref_weight2',
+                    'ref_boost', 'ref_boost_a',
                     'user_avatar', 'char_avatar',
                     'ref1', 'ref2',
                     'lora1', 'lora2', 'lora3', 'lora4',
@@ -12972,6 +13143,12 @@ const dbUtils = {
                 // SillyTavern は ComfyUI へ CLIP Skip を負の値で渡す。設定には正の値を保存する
                 const clipSkip = Number.isFinite(Number(s.comfyClipSkip)) ? -Number(s.comfyClipSkip) : -1;
                 const denoise = Number.isFinite(Number(s.comfyDenoise)) ? Number(s.comfyDenoise) : 1;
+                const refNumber = (key, fallback) => {
+                    const raw = s[key];
+                    if (raw === undefined || raw === null || raw === '') return fallback;
+                    const value = Number(raw);
+                    return Number.isFinite(value) ? value : fallback;
+                };
                 const values = {
                     seed: seed,
                     width: s.comfyWidth,
@@ -12980,6 +13157,14 @@ const dbUtils = {
                     // CFG は %cfg% のみ（%scale% は廃止した）
                     cfg: s.comfyCfg,
                     denoise: denoise,
+                    // 参照・編集パラメータ（数値として差し込む）
+                    ref_strength: refNumber('comfyRefStrength', 1.0),
+                    ref_fidelity: refNumber('comfyRefFidelity', 0.5),
+                    ref_strength2: refNumber('comfyRefStrength2', 1.0),
+                    ref_weight1: refNumber('comfyRefWeight1', 1.0),
+                    ref_weight2: refNumber('comfyRefWeight2', 1.0),
+                    ref_boost: refNumber('comfyRefBoost', 2.0),
+                    ref_boost_a: refNumber('comfyRefBoostA', 1.0),
                     clip_skip: clipSkip,
                     model: s.comfyModel,
                     vae: s.comfyVae,
@@ -13103,6 +13288,17 @@ const dbUtils = {
                     usedNames.push(name);
                     const entry = { id: id, name: name, json: item.json };
                     if (typeof item.bundledModel === 'string' && item.bundledModel.trim()) entry.bundledModel = item.bundledModel;
+                    if (item.bundledParams && typeof item.bundledParams === 'object' && !Array.isArray(item.bundledParams)) {
+                        const bundledParams = {};
+                        ['strength', 'fidelity', 'strength_2', 'weight_1', 'weight_2', 'ref_boost', 'ref_boost_a'].forEach(key => {
+                            if (!Object.prototype.hasOwnProperty.call(item.bundledParams, key)) return;
+                            const raw = item.bundledParams[key];
+                            if (raw === undefined || raw === null || raw === '') return;
+                            const value = Number(raw);
+                            if (Number.isFinite(value)) bundledParams[key] = value;
+                        });
+                        if (Object.keys(bundledParams).length) entry.bundledParams = bundledParams;
+                    }
                     list.push(entry);
                 });
                 let active = (typeof activeId === 'string') ? activeId : '';
@@ -18892,6 +19088,13 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                 next.comfySteps = Math.round(getNum(elements.comfyStepsInput, base.comfySteps ?? DEFAULT_COMFY_STEPS, 1, 200));
                 next.comfyCfg = getNum(elements.comfyCfgInput, base.comfyCfg ?? DEFAULT_COMFY_CFG, 0, 30);
                 next.comfyDenoise = getNum(elements.comfyDenoiseInput, base.comfyDenoise ?? DEFAULT_COMFY_DENOISE, 0, 1);
+                next.comfyRefStrength = getNum(elements.comfyRefStrengthInput, base.comfyRefStrength ?? DEFAULT_COMFY_REF_STRENGTH, 0, 20);
+                next.comfyRefFidelity = getNum(elements.comfyRefFidelityInput, base.comfyRefFidelity ?? DEFAULT_COMFY_REF_FIDELITY, 0, 20);
+                next.comfyRefStrength2 = getNum(elements.comfyRefStrength2Input, base.comfyRefStrength2 ?? DEFAULT_COMFY_REF_STRENGTH2, 0, 20);
+                next.comfyRefWeight1 = getNum(elements.comfyRefWeight1Input, base.comfyRefWeight1 ?? DEFAULT_COMFY_REF_WEIGHT1, 0, 20);
+                next.comfyRefWeight2 = getNum(elements.comfyRefWeight2Input, base.comfyRefWeight2 ?? DEFAULT_COMFY_REF_WEIGHT2, 0, 20);
+                next.comfyRefBoost = getNum(elements.comfyRefBoostInput, base.comfyRefBoost ?? DEFAULT_COMFY_REF_BOOST, 0, 20);
+                next.comfyRefBoostA = getNum(elements.comfyRefBoostAInput, base.comfyRefBoostA ?? DEFAULT_COMFY_REF_BOOST_A, 0, 20);
                 next.comfyClipSkip = Math.round(getNum(elements.comfyClipSkipInput, base.comfyClipSkip ?? DEFAULT_COMFY_CLIP_SKIP, 1, 12));
                 next.comfySeed = Math.round(getNum(elements.comfySeedInput, base.comfySeed ?? -1, -1, Number.MAX_SAFE_INTEGER));
                 next.comfyTimeoutMs = Math.round(getNum(elements.comfyTimeoutMsInput, base.comfyTimeoutMs ?? DEFAULT_COMFY_TIMEOUT_MS, 5000, 1800000));
@@ -18924,6 +19127,13 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                 elements.comfyStepsInput.value = engine.comfySteps ?? DEFAULT_COMFY_STEPS;
                 elements.comfyCfgInput.value = engine.comfyCfg ?? DEFAULT_COMFY_CFG;
                 elements.comfyDenoiseInput.value = engine.comfyDenoise ?? DEFAULT_COMFY_DENOISE;
+                elements.comfyRefStrengthInput.value = engine.comfyRefStrength ?? DEFAULT_COMFY_REF_STRENGTH;
+                elements.comfyRefFidelityInput.value = engine.comfyRefFidelity ?? DEFAULT_COMFY_REF_FIDELITY;
+                elements.comfyRefStrength2Input.value = engine.comfyRefStrength2 ?? DEFAULT_COMFY_REF_STRENGTH2;
+                elements.comfyRefWeight1Input.value = engine.comfyRefWeight1 ?? DEFAULT_COMFY_REF_WEIGHT1;
+                elements.comfyRefWeight2Input.value = engine.comfyRefWeight2 ?? DEFAULT_COMFY_REF_WEIGHT2;
+                elements.comfyRefBoostInput.value = engine.comfyRefBoost ?? DEFAULT_COMFY_REF_BOOST;
+                elements.comfyRefBoostAInput.value = engine.comfyRefBoostA ?? DEFAULT_COMFY_REF_BOOST_A;
                 elements.comfyClipSkipInput.value = engine.comfyClipSkip ?? DEFAULT_COMFY_CLIP_SKIP;
                 elements.comfySeedInput.value = engine.comfySeed ?? -1;
                 elements.comfyTimeoutMsInput.value = engine.comfyTimeoutMs ?? DEFAULT_COMFY_TIMEOUT_MS;

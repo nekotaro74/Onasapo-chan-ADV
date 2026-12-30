@@ -190,7 +190,7 @@ check('Anima SnapRef の LoRA ノード(12)からの配線',
         snapref_vae: ['3', 0],
         sampler_model: ['8', 0],
     });
-check('Anima SnapRef の SnapRefSimple 設定は固定値のまま',
+check('A5a Anima SnapRef の SnapRefSimple は参照トークン化され params に既定値を持つ',
     {
         mode: animaDef.object['8'].inputs.mode,
         strength: animaDef.object['8'].inputs.strength,
@@ -198,11 +198,13 @@ check('Anima SnapRef の SnapRefSimple 設定は固定値のまま',
         two_characters: animaDef.object['8'].inputs.two_characters,
         strength_2: animaDef.object['8'].inputs.strength_2,
         adapter: animaDef.object['8'].inputs.adapter,
+        params: [animaDef.params.strength, animaDef.params.fidelity, animaDef.params.strength_2],
     },
     {
-        mode: 'Character & Style', strength: 0.75, fidelity: 0.5,
-        two_characters: true, strength_2: 1,
+        mode: 'Character & Style', strength: '%ref_strength%', fidelity: '%ref_fidelity%',
+        two_characters: true, strength_2: '%ref_strength2%',
         adapter: 'Anima\\制御系\\snapref_v3.safetensors',
+        params: [0.75, 0.5, 1],
     });
 
 // ── A3d: Krea2 3件・Moss 1件へ %text_encoder% / %vae% / %denoise% / Power LoRA ──
@@ -343,13 +345,21 @@ check('Moss SnapRef の node 1 / node 2 参照は Power LoRA のみ',
         [['15', 'model', ['1', 0]]],
         [['15', 'clip', ['2', 0]]],
     ]);
-check('Moss SnapRef の SnapRefMoss(12) 設定は固定値のまま',
+check('A5a Moss SnapRef の SnapRefMoss(12) は参照トークン化され params に既定値を持つ',
     {
         adapter: mossDef.object['12'].inputs.adapter,
         strength: mossDef.object['12'].inputs.strength,
         fidelity: mossDef.object['12'].inputs.fidelity,
+        weight_1: mossDef.object['12'].inputs.weight_1,
+        weight_2: mossDef.object['12'].inputs.weight_2,
+        params: [mossDef.params.strength, mossDef.params.fidelity, mossDef.params.weight_1, mossDef.params.weight_2],
     },
-    { adapter: 'snapref_moss_v1_pre1.safetensors', strength: 1, fidelity: 0.25 });
+    {
+        adapter: 'snapref_moss_v1_pre1.safetensors',
+        strength: '%ref_strength%', fidelity: '%ref_fidelity%',
+        weight_1: '%ref_weight1%', weight_2: '%ref_weight2%',
+        params: [1, 0.25, 1, 1],
+    });
 
 check('Krea2 Anime の参照トークンは ref1 のみ',
     illustrationUtils.referencedReferenceTokens(presetJsonText('krea2', 'wf-bundled-krea2-identity-anime')), ['ref1']);
@@ -662,31 +672,250 @@ engineApi.BUNDLED_ILLUSTRATION_PRESETS.forEach(def => {
         legacyState.comfyModel, 'checkpoint-old.safetensors');
 }
 
-// ── v4（A3d まで）の同梱オブジェクト。A3e の v4→v5 差し替え検証で使う ──
-const oldV4Objects = {};
-kreaA3dCases.forEach(({ def, unet }) => {
-    const old = JSON.parse(JSON.stringify(def.object));
-    if (old['1'].inputs.unet_name !== '%model%') {
-        throw new Error('v4 旧オブジェクトの逆構築前提が崩れています: ' + def.name);
-    }
-    old['1'].inputs.unet_name = unet;
-    oldV4Objects[def.id] = old;
+// ── A5a: 参照・編集パラメータのトークン化・UI 状態・切替・保存 ──────────
+const REF_TOKEN_FIELDS = [
+    ['ref_strength', 'comfyRefStrength', 1.0],
+    ['ref_fidelity', 'comfyRefFidelity', 0.5],
+    ['ref_strength2', 'comfyRefStrength2', 1.0],
+    ['ref_weight1', 'comfyRefWeight1', 1.0],
+    ['ref_weight2', 'comfyRefWeight2', 1.0],
+    ['ref_boost', 'comfyRefBoost', 2.0],
+    ['ref_boost_a', 'comfyRefBoostA', 1.0],
+];
+const defaultRefEngine = engineApi.createIllustrationEngineState({ defaultWorkflows: false });
+REF_TOKEN_FIELDS.forEach(([token, field, defaultValue]) => {
+    checkTrue('A5a builtinTokens に ' + token + ' がある',
+        illustrationUtils.builtinTokens().includes(token));
+    checkTrue('A5a deferredTokens に ' + token + ' は入らない',
+        !illustrationUtils.deferredTokens().includes(token));
+    check('A5a カスタムプレースホルダ名に ' + token + ' は使えない',
+        illustrationUtils.normalizeCustomToken(token), '');
+    check('A5a engine 既定値 ' + field, defaultRefEngine[field], defaultValue);
+});
+
+check('A5a Krea2 Anime/Real の node 8 は ref_boost トークン',
+    [animeDef.object['8'].inputs.ref_boost, animeDef.object['8'].inputs.ref_boost_a,
+        realDef.object['8'].inputs.ref_boost, realDef.object['8'].inputs.ref_boost_a],
+    ['%ref_boost%', '%ref_boost_a%', '%ref_boost%', '%ref_boost_a%']);
+check('A5a Krea2 2ref の node 10 は ref_boost トークン',
+    [twoRefDef.object['10'].inputs.ref_boost, twoRefDef.object['10'].inputs.ref_boost_a],
+    ['%ref_boost%', '%ref_boost_a%']);
+check('A5a Krea2 の params 既定（Anime/Real は 2/1、2ref は 2.5/1）',
+    [[animeDef.params.ref_boost, animeDef.params.ref_boost_a],
+        [realDef.params.ref_boost, realDef.params.ref_boost_a],
+        [twoRefDef.params.ref_boost, twoRefDef.params.ref_boost_a]],
+    [[2, 1], [2, 1], [2.5, 1]]);
+check('A5a 全5件のワークフローに参照トークンが入る', engineApi.BUNDLED_ILLUSTRATION_PRESETS.map(def => {
+    const text = JSON.stringify(def.object);
+    return ['%ref_strength%', '%ref_fidelity%', '%ref_strength2%', '%ref_weight1%', '%ref_weight2%',
+        '%ref_boost%', '%ref_boost_a%'].filter(token => text.includes(token)).sort();
+}), [
+    ['%ref_boost%', '%ref_boost_a%'],
+    ['%ref_boost%', '%ref_boost_a%'],
+    ['%ref_boost%', '%ref_boost_a%'],
+    ['%ref_fidelity%', '%ref_strength%', '%ref_weight1%', '%ref_weight2%'],
+    ['%ref_fidelity%', '%ref_strength%', '%ref_strength2%'],
+]);
+check('A5a 同梱プリセット params の参照既定値',
+    engineApi.BUNDLED_ILLUSTRATION_PRESETS.map(def => {
+        const p = def.params;
+        return [p.strength, p.fidelity, p.strength_2, p.weight_1, p.weight_2, p.ref_boost, p.ref_boost_a];
+    }),
+    [
+        [undefined, undefined, undefined, undefined, undefined, 2, 1],
+        [undefined, undefined, undefined, undefined, undefined, 2, 1],
+        [undefined, undefined, undefined, undefined, undefined, 2.5, 1],
+        [1, 0.25, undefined, 1, 1, undefined, undefined],
+        [0.75, 0.5, 1, undefined, undefined, undefined, undefined],
+    ]);
+
+// トークンは whole-value で数値として差し込まれる（文字列にならない）
+const numericOverride = Object.assign({}, state.settings, {
+    comfyRefStrength: 0.61, comfyRefFidelity: 0.42, comfyRefStrength2: 0.83,
+    comfyRefWeight1: 0.91, comfyRefWeight2: 0.72,
+    comfyRefBoost: 2.5, comfyRefBoostA: 1.25,
+});
+const preparedNumeric = illustrationUtils.prepareWorkflow({
+    '1': { class_type: 'SnapRefSimple', inputs: {
+        strength: '%ref_strength%', fidelity: '%ref_fidelity%', strength_2: '%ref_strength2%',
+        weight_1: '%ref_weight1%', weight_2: '%ref_weight2%',
+        ref_boost: '%ref_boost%', ref_boost_a: '%ref_boost_a%',
+        note: 'boost=%ref_boost%',
+    } },
+    '9': { class_type: 'SaveImage', inputs: { images: null } },
+}, numericOverride);
+checkTrue('A5a 数値トークンの prepareWorkflow が通る', preparedNumeric.ok, preparedNumeric.error);
+check('A5a whole-value トークンは数値として入り、文中は文字列になる',
+    [typeof preparedNumeric.object['1'].inputs.strength, preparedNumeric.object['1'].inputs.strength,
+        typeof preparedNumeric.object['1'].inputs.fidelity, preparedNumeric.object['1'].inputs.fidelity,
+        typeof preparedNumeric.object['1'].inputs.strength_2, preparedNumeric.object['1'].inputs.strength_2,
+        typeof preparedNumeric.object['1'].inputs.weight_1, preparedNumeric.object['1'].inputs.weight_1,
+        typeof preparedNumeric.object['1'].inputs.weight_2, preparedNumeric.object['1'].inputs.weight_2,
+        typeof preparedNumeric.object['1'].inputs.ref_boost, preparedNumeric.object['1'].inputs.ref_boost,
+        typeof preparedNumeric.object['1'].inputs.ref_boost_a, preparedNumeric.object['1'].inputs.ref_boost_a,
+        preparedNumeric.object['1'].inputs.note],
+    ['number', 0.61, 'number', 0.42, 'number', 0.83, 'number', 0.91, 'number', 0.72,
+        'number', 2.5, 'number', 1.25, 'boost=2.5']);
+const preparedDefaults = illustrationUtils.prepareWorkflow({
+    '1': { class_type: 'Krea2EditModelPatch', inputs: { ref_boost: '%ref_boost%', ref_boost_a: '%ref_boost_a%' } },
+    '9': { class_type: 'SaveImage', inputs: { images: null } },
+}, state.settings);
+check('A5a 未設定時の数値トークンは既定値になる',
+    [preparedDefaults.object['1'].inputs.ref_boost, preparedDefaults.object['1'].inputs.ref_boost_a],
+    [2.0, 1.0]);
+kreaA3dCases.forEach(({ def, modelConsumerId }) => {
+    const prepared = illustrationUtils.prepareWorkflow(def.object, numericOverride);
+    checkTrue('A5a ' + def.name + ' は数値トークン込みで prepareWorkflow が通る', prepared.ok, prepared.error);
+    check('A5a ' + def.name + ' の ref_boost は数値で差し込まれる',
+        [prepared.object[modelConsumerId].inputs.ref_boost, prepared.object[modelConsumerId].inputs.ref_boost_a,
+            typeof prepared.object[modelConsumerId].inputs.ref_boost],
+        [2.5, 1.25, 'number']);
 });
 {
-    const old = JSON.parse(JSON.stringify(mossDef.object));
-    if (old['1'].inputs.unet_name !== '%model%') {
-        throw new Error('v4 旧オブジェクトの逆構築前提が崩れています: ' + mossDef.name);
-    }
-    old['1'].inputs.unet_name = MOSS_MODEL;
-    oldV4Objects[mossDef.id] = old;
+    const preparedMoss = illustrationUtils.prepareWorkflow(mossDef.object, numericOverride);
+    check('A5a Moss の参照パラメータは数値で差し込まれる',
+        [preparedMoss.object['12'].inputs.strength, preparedMoss.object['12'].inputs.fidelity,
+            preparedMoss.object['12'].inputs.weight_1, preparedMoss.object['12'].inputs.weight_2],
+        [0.61, 0.42, 0.91, 0.72]);
+    const preparedAnima = illustrationUtils.prepareWorkflow(animaDef.object, numericOverride);
+    check('A5a Anima の参照パラメータは数値で差し込まれる',
+        [preparedAnima.object['8'].inputs.strength, preparedAnima.object['8'].inputs.fidelity,
+            preparedAnima.object['8'].inputs.strength_2],
+        [0.61, 0.42, 0.83]);
 }
-check('v4 前回同梱は A3e で内容が変わった4件（Anima は含めない）',
+{
+    const mapped = {};
+    engineApi.applyBundledPresetParams(mapped, {
+        strength: 0.8, fidelity: 0.3, strength_2: 0.9,
+        weight_1: 0.7, weight_2: 0.6, ref_boost: 3.5, ref_boost_a: 2,
+    }, { includeModel: false });
+    check('A5a applyBundledPresetParams が参照パラメータを新フィールドへ写す',
+        [mapped.comfyRefStrength, mapped.comfyRefFidelity, mapped.comfyRefStrength2,
+            mapped.comfyRefWeight1, mapped.comfyRefWeight2, mapped.comfyRefBoost, mapped.comfyRefBoostA],
+        [0.8, 0.3, 0.9, 0.7, 0.6, 3.5, 2]);
+}
+check('A5a 同梱エントリは bundledParams を保存する',
+    engineApi.BUNDLED_ILLUSTRATION_PRESETS.map(def => {
+        const state = engineApi.createIllustrationEngineState({
+            source: {
+                comfyWorkflows: JSON.parse(JSON.stringify(fresh[def.engine].comfyWorkflows)),
+                comfyActiveWorkflowId: def.id,
+            },
+            defaultWorkflows: false,
+        });
+        const record = state.comfyWorkflows.find(w => w.id === def.id);
+        return record && record.bundledParams;
+    }),
+    [
+        { ref_boost: 2, ref_boost_a: 1 },
+        { ref_boost: 2, ref_boost_a: 1 },
+        { ref_boost: 2.5, ref_boost_a: 1 },
+        { strength: 1, fidelity: 0.25, weight_1: 1, weight_2: 1 },
+        { strength: 0.75, fidelity: 0.5, strength_2: 1 },
+    ]);
+
+// 切替: Krea2 Anime → 2ref で comfyRefBoost 2 → 2.5、Anima 切替で strength/fidelity/strength_2
+{
+    const switchingRefs = engineApi.createIllustrationEngineState({
+        engineId: 'krea2',
+        source: {
+            comfyWorkflows: JSON.parse(JSON.stringify(fresh.krea2.comfyWorkflows)),
+            comfyActiveWorkflowId: animeDef.id,
+        },
+        defaultWorkflows: false,
+    });
+    check('A5a Krea2 Anime の初期参照パラメータ',
+        [switchingRefs.comfyRefBoost, switchingRefs.comfyRefBoostA], [2, 1]);
+    const toTwoRefRefs = engineApi.switchActiveWorkflowPure(switchingRefs, twoRefDef.id);
+    check('A5a Krea2 Anime → 2ref で comfyRefBoost が 2 → 2.5',
+        [toTwoRefRefs, switchingRefs.comfyRefBoost, switchingRefs.comfyRefBoostA], [true, 2.5, 1]);
+    const toAnimeRefs = engineApi.switchActiveWorkflowPure(switchingRefs, animeDef.id);
+    check('A5a Krea2 2ref → Anime で comfyRefBoost が 2.5 → 2',
+        [toAnimeRefs, switchingRefs.comfyRefBoost, switchingRefs.comfyRefBoostA], [true, 2, 1]);
+
+    const switchingAnima = engineApi.createIllustrationEngineState({
+        engineId: 'anima',
+        source: {
+            comfyWorkflows: JSON.parse(JSON.stringify(fresh.anima.comfyWorkflows)),
+            comfyActiveWorkflowId: 'wf-anima-turbo',
+        },
+        defaultWorkflows: false,
+    });
+    switchingAnima.comfyRefStrength = 0.2;
+    switchingAnima.comfyRefFidelity = 0.9;
+    switchingAnima.comfyRefStrength2 = 0.3;
+    const toAnimaBundled = engineApi.switchActiveWorkflowPure(switchingAnima, animaDef.id);
+    check('A5a Anima 同梱への切替で strength/fidelity/strength_2 が既定値になる',
+        [toAnimaBundled, switchingAnima.comfyModel,
+            switchingAnima.comfyRefStrength, switchingAnima.comfyRefFidelity, switchingAnima.comfyRefStrength2],
+        [true, ANIMA_MODEL, 0.75, 0.5, 1]);
+    const toAnimaTurbo = engineApi.switchActiveWorkflowPure(switchingAnima, 'wf-anima-turbo');
+    check('A5a 同梱から通常ワークフローへ切替では参照パラメータを触らない',
+        [toAnimaTurbo, switchingAnima.comfyRefStrength, switchingAnima.comfyRefFidelity, switchingAnima.comfyRefStrength2],
+        [false, 0.75, 0.5, 1]);
+
+    // 手動編集は同じワークフローの再選択・通常再読み込みで保持される
+    switchingRefs.comfyRefBoost = 3.75;
+    const sameRefs = engineApi.switchActiveWorkflowPure(switchingRefs, animeDef.id);
+    check('A5a 同じワークフローの再選択では手動編集の参照パラメータを保持',
+        [sameRefs, switchingRefs.comfyRefBoost], [false, 3.75]);
+    const reloadedRefs = engineApi.normalizeIllustrationEnginesMap({
+        krea2: JSON.parse(JSON.stringify(switchingRefs)),
+    });
+    check('A5a 通常再読み込みで手動編集 comfyRefBoost と bundledParams を保持',
+        [reloadedRefs.krea2.comfyRefBoost,
+            reloadedRefs.krea2.comfyWorkflows.map(w => w.bundledParams && w.bundledParams.ref_boost)],
+        [3.75, [2, 2, 2.5]]);
+    const reloadedSnapshot = JSON.stringify(reloadedRefs);
+    const refReloadSync = engineApi.syncBundledPresetsWithVersion(reloadedRefs, engineApi.BUNDLED_PRESETS_VERSION);
+    check('A5a バージョン同じ再読み込みでは参照パラメータが変わらない',
+        [refReloadSync.applied, refReloadSync.changed, JSON.stringify(reloadedRefs)],
+        [false, false, reloadedSnapshot]);
+    const prepManualRefs = illustrationUtils.prepareWorkflow(
+        realDef.object, Object.assign({}, reloadedRefs.krea2, state.settings, {
+            comfyRefBoost: reloadedRefs.krea2.comfyRefBoost,
+        }));
+    check('A5a 手動編集 comfyRefBoost が生成時の %ref_boost% に入る',
+        [prepManualRefs.ok, prepManualRefs.object && prepManualRefs.object['8'].inputs.ref_boost],
+        [true, 3.75]);
+}
+
+// ── v5 の同梱オブジェクト（A5a で参照パラメータをトークン化する前の固定値）──
+const oldV5Objects = {};
+{
+    const cloneV5 = (def) => {
+        const old = JSON.parse(JSON.stringify(def.object));
+        return old;
+    };
+    const oldAnime = cloneV5(animeDef);
+    oldAnime['8'].inputs.ref_boost = 2;
+    oldAnime['8'].inputs.ref_boost_a = 1;
+    oldV5Objects[animeDef.id] = oldAnime;
+    const oldReal = cloneV5(realDef);
+    oldReal['8'].inputs.ref_boost = 2;
+    oldReal['8'].inputs.ref_boost_a = 1;
+    oldV5Objects[realDef.id] = oldReal;
+    const oldTwoRef = cloneV5(twoRefDef);
+    oldTwoRef['10'].inputs.ref_boost = 2.5;
+    oldTwoRef['10'].inputs.ref_boost_a = 1;
+    oldV5Objects[twoRefDef.id] = oldTwoRef;
+    const oldMoss = cloneV5(mossDef);
+    oldMoss['12'].inputs.strength = 1;
+    oldMoss['12'].inputs.fidelity = 0.25;
+    oldMoss['12'].inputs.weight_1 = 1;
+    oldMoss['12'].inputs.weight_2 = 1;
+    oldV5Objects[mossDef.id] = oldMoss;
+    const oldAnima = cloneV5(animaDef);
+    oldAnima['8'].inputs.strength = 0.75;
+    oldAnima['8'].inputs.fidelity = 0.5;
+    oldAnima['8'].inputs.strength_2 = 1;
+    oldV5Objects[animaDef.id] = oldAnima;
+}
+check('v5 前回同梱は全5件（A5a で全件内容が変わる）',
     Object.keys(engineApi.BUNDLED_PRESETS_PREVIOUS_OBJECTS),
-    [animeDef.id, realDef.id, twoRefDef.id, mossDef.id]);
-check('v4 前回同梱は A3d までの固定 unet そのもの',
-    engineApi.BUNDLED_PRESETS_PREVIOUS_OBJECTS, oldV4Objects);
-check('v4 前回同梱の Anima キーは無い',
-    Object.prototype.hasOwnProperty.call(engineApi.BUNDLED_PRESETS_PREVIOUS_OBJECTS, animaDef.id), false);
+    [animeDef.id, realDef.id, twoRefDef.id, mossDef.id, animaDef.id]);
+check('v5 前回同梱は参照パラメータが固定値の旧オブジェクトそのもの',
+    engineApi.BUNDLED_PRESETS_PREVIOUS_OBJECTS, oldV5Objects);
 
 // ── A3e: 使用中ワークフローの切り替えで bundledModel を comfyModel へ写す ──
 {
@@ -760,7 +989,7 @@ check('v4 前回同梱の Anima キーは無い',
         [false, false, afterReload]);
 }
 
-// ── 旧バージョンマーカー(1)の既存インストールは v4 同梱を v5 へ置換し Anima を1件追加 ──
+// ── 旧バージョンマーカー(1)の既存インストールは v5 同梱を v6 へ置換し Anima を1件追加 ──
 const oldInstall = {
     anima: engineApi.createIllustrationEngineState({
         source: {
@@ -779,17 +1008,17 @@ const oldInstall = {
                 {
                     id: 'wf-bundled-krea2-identity-anime',
                     name: 'Krea2 Identity Anime',
-                    json: JSON.stringify(oldV4Objects['wf-bundled-krea2-identity-anime'], null, 2),
+                    json: JSON.stringify(oldV5Objects['wf-bundled-krea2-identity-anime'], null, 2),
                 },
                 {
                     id: 'wf-bundled-krea2-identity-real',
                     name: 'Krea2 Identity Real',
-                    json: JSON.stringify(oldV4Objects['wf-bundled-krea2-identity-real'], null, 2),
+                    json: JSON.stringify(oldV5Objects['wf-bundled-krea2-identity-real'], null, 2),
                 },
                 {
                     id: 'wf-bundled-krea2-identity-2ref-anime',
                     name: 'Krea2 Identity 2ref Anime',
-                    json: JSON.stringify(oldV4Objects['wf-bundled-krea2-identity-2ref-anime'], null, 2),
+                    json: JSON.stringify(oldV5Objects['wf-bundled-krea2-identity-2ref-anime'], null, 2),
                 },
             ],
             comfyActiveWorkflowId: 'wf-bundled-krea2-identity-anime',
@@ -803,7 +1032,7 @@ const oldInstall = {
                 {
                     id: 'wf-bundled-moss-snapref-house',
                     name: 'Moss SnapRef House',
-                    json: JSON.stringify(oldV4Objects['wf-bundled-moss-snapref-house'], null, 2),
+                    json: JSON.stringify(oldV5Objects['wf-bundled-moss-snapref-house'], null, 2),
                 },
             ],
             comfyActiveWorkflowId: 'wf-bundled-moss-snapref-house',
@@ -822,7 +1051,7 @@ check('旧マーカー(1)でも Anima 同梱は1件だけ追加',
     [2, 'wf-bundled-anima-snapref-artist-asym']);
 check('旧マーカー(1)で既存 Krea2/Moss 同梱は重複追加しない',
     [oldInstall.krea2.comfyWorkflows.length, oldInstall.moss.comfyWorkflows.length], [4, 2]);
-check('旧マーカー(1)の既存 Krea2/Moss 同梱は同じ位置で v5 JSON に置換される',
+check('旧マーカー(1)の既存 Krea2/Moss 同梱は同じ位置で v6 JSON に置換される',
     [oldInstall.krea2.comfyWorkflows[1].json, oldInstall.krea2.comfyWorkflows[2].json,
         oldInstall.krea2.comfyWorkflows[3].json, oldInstall.moss.comfyWorkflows[1].json],
     [JSON.stringify(animeDef.object, null, 2), JSON.stringify(realDef.object, null, 2),
@@ -846,21 +1075,28 @@ check('Anima 同梱は現行マーカーで復活・重複しない',
     [oldMarkerSecond.applied, oldMarkerSecond.changed, JSON.stringify(oldInstall)],
     [false, false, afterOldMarker]);
 
-// ── A3e: 未編集の v4 同梱は同じ位置・id・名前で v5 へ置換され、bundledModel が付く ──
-const oldV4Json = (id) => JSON.stringify(oldV4Objects[id], null, 2);
-const kreaV4Workflows = [animeDef, realDef, twoRefDef].map(def => ({
+// ── A5a: 未編集の v5 同梱は同じ位置・id・名前で v6 へ置換され、bundledModel / bundledParams が付く ──
+const oldV5Json = (id) => JSON.stringify(oldV5Objects[id], null, 2);
+const kreaV5Workflows = [animeDef, realDef, twoRefDef].map(def => ({
     id: def.id,
     name: def.name,
-    json: oldV4Json(def.id),
+    json: oldV5Json(def.id),
 }));
-const mossV4Workflow = { id: mossDef.id, name: mossDef.name, json: oldV4Json(mossDef.id) };
-const v4AnimaJson = JSON.stringify(animaDef.object, null, 2);
-const v4AnimaWorkflow = { id: animaDef.id, name: animaDef.name, json: v4AnimaJson };
+const mossV5Workflow = { id: mossDef.id, name: mossDef.name, json: oldV5Json(mossDef.id) };
+const v5AnimaJson = oldV5Json(animaDef.id);
+const v5AnimaWorkflow = { id: animaDef.id, name: animaDef.name, json: v5AnimaJson };
+const EXPECTED_BUNDLED_PARAMS = {
+    [animeDef.id]: { ref_boost: 2, ref_boost_a: 1 },
+    [realDef.id]: { ref_boost: 2, ref_boost_a: 1 },
+    [twoRefDef.id]: { ref_boost: 2.5, ref_boost_a: 1 },
+    [mossDef.id]: { strength: 1, fidelity: 0.25, weight_1: 1, weight_2: 1 },
+    [animaDef.id]: { strength: 0.75, fidelity: 0.5, strength_2: 1 },
+};
 
-const unmodifiedV4Install = {
+const unmodifiedV5Install = {
     anima: engineApi.createIllustrationEngineState({
         source: {
-            comfyWorkflows: [userWorkflow, v4AnimaWorkflow],
+            comfyWorkflows: [userWorkflow, v5AnimaWorkflow],
             comfyActiveWorkflowId: 'wf-user-krea',
             comfyModel: 'manual-anima.safetensors',
             comfyVae: 'anima-old-vae.safetensors',
@@ -871,7 +1107,7 @@ const unmodifiedV4Install = {
     }),
     krea2: engineApi.createIllustrationEngineState({
         source: {
-            comfyWorkflows: [userWorkflow, ...kreaV4Workflows],
+            comfyWorkflows: [userWorkflow, ...kreaV5Workflows],
             comfyActiveWorkflowId: 'wf-user-krea',
             comfyModel: 'manual-krea.safetensors',
             comfyVae: 'old-vae.safetensors',
@@ -882,7 +1118,7 @@ const unmodifiedV4Install = {
     }),
     moss: engineApi.createIllustrationEngineState({
         source: {
-            comfyWorkflows: [userWorkflow, mossV4Workflow],
+            comfyWorkflows: [userWorkflow, mossV5Workflow],
             comfyActiveWorkflowId: 'wf-user-krea',
             comfyModel: 'manual-moss.safetensors',
             comfyVae: 'old-moss-vae.safetensors',
@@ -893,49 +1129,60 @@ const unmodifiedV4Install = {
     }),
     h3: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
 };
-const v4Sync = engineApi.syncBundledPresetsWithVersion(unmodifiedV4Install, 4);
-check('v4 の未編集インストールは v5 へ同期される',
-    [v4Sync.applied, v4Sync.changed, v4Sync.version], [true, true, 5]);
-check('v4 の未編集 Krea2 3件は同じ位置・id・名前で v5 に置換され bundledModel が付く',
-    unmodifiedV4Install.krea2.comfyWorkflows,
+const v5Sync = engineApi.syncBundledPresetsWithVersion(unmodifiedV5Install, 5);
+check('v5 の未編集インストールは v6 へ同期される',
+    [v5Sync.applied, v5Sync.changed, v5Sync.version], [true, true, 6]);
+check('v5 の未編集 Krea2 3件は同じ位置・id・名前で v6 に置換され bundledModel / bundledParams が付く',
+    unmodifiedV5Install.krea2.comfyWorkflows,
     [userWorkflow, ...[animeDef, realDef, twoRefDef].map(def => ({
         id: def.id,
         name: def.name,
         json: JSON.stringify(def.object, null, 2),
         bundledModel: EXPECTED_MODELS[def.id],
+        bundledParams: EXPECTED_BUNDLED_PARAMS[def.id],
     }))]);
-check('v4 の未編集 Moss は同じ位置・id・名前で v5 に置換され bundledModel が付く',
-    unmodifiedV4Install.moss.comfyWorkflows,
+check('v5 の未編集 Moss は同じ位置・id・名前で v6 に置換され bundledModel / bundledParams が付く',
+    unmodifiedV5Install.moss.comfyWorkflows,
     [userWorkflow, {
         id: mossDef.id,
         name: mossDef.name,
         json: JSON.stringify(mossDef.object, null, 2),
         bundledModel: MOSS_MODEL,
+        bundledParams: EXPECTED_BUNDLED_PARAMS[mossDef.id],
     }]);
-check('v4→v5 でワークフロー内容の変わらない Anima は JSON を保ち bundledModel だけ付く',
-    unmodifiedV4Install.anima.comfyWorkflows,
+check('v5→v6 で未編集 Anima も同じ位置・id・名前で v6 に置換され bundledModel / bundledParams が付く',
+    unmodifiedV5Install.anima.comfyWorkflows,
     [userWorkflow, {
         id: animaDef.id,
         name: animaDef.name,
-        json: v4AnimaJson,
+        json: JSON.stringify(animaDef.object, null, 2),
         bundledModel: ANIMA_MODEL,
+        bundledParams: EXPECTED_BUNDLED_PARAMS[animaDef.id],
     }]);
-check('v4→v5 で置換された Krea2/Moss の非モデルパラメータは既定値から再適用される',
+check('v5→v6 で置換された全エンジンの非モデルパラメータは既定値から再適用される',
     [
-        unmodifiedV4Install.krea2.comfyVae, unmodifiedV4Install.krea2.comfyTextEncoder, unmodifiedV4Install.krea2.comfyDenoise,
-        unmodifiedV4Install.moss.comfyVae, unmodifiedV4Install.moss.comfyTextEncoder, unmodifiedV4Install.moss.comfyDenoise,
+        unmodifiedV5Install.krea2.comfyVae, unmodifiedV5Install.krea2.comfyTextEncoder, unmodifiedV5Install.krea2.comfyDenoise,
+        unmodifiedV5Install.moss.comfyVae, unmodifiedV5Install.moss.comfyTextEncoder, unmodifiedV5Install.moss.comfyDenoise,
+        unmodifiedV5Install.anima.comfyVae, unmodifiedV5Install.anima.comfyTextEncoder, unmodifiedV5Install.anima.comfyDenoise,
     ],
     [
         animeDef.params.vae, animeDef.params.text_encoder, animeDef.params.denoise,
         mossDef.params.vae, mossDef.params.text_encoder, mossDef.params.denoise,
+        animaDef.params.vae, animaDef.params.text_encoder, animaDef.params.denoise,
     ]);
-check('v4→v5 で Anima のパラメータは再適用されない',
-    [unmodifiedV4Install.anima.comfyVae, unmodifiedV4Install.anima.comfyTextEncoder, unmodifiedV4Install.anima.comfyDenoise],
-    ['anima-old-vae.safetensors', 'anima-old-te.safetensors', 0.5]);
-check('v4→v5 でも使用中のユーザーワークフローと手動編集モデルは変わらない',
-    [unmodifiedV4Install.krea2.comfyActiveWorkflowId, unmodifiedV4Install.moss.comfyActiveWorkflowId,
-        unmodifiedV4Install.anima.comfyActiveWorkflowId,
-        unmodifiedV4Install.krea2.comfyModel, unmodifiedV4Install.moss.comfyModel, unmodifiedV4Install.anima.comfyModel],
+check('v5→v6 で参照・編集パラメータも先頭プリセット既定から再適用される',
+    [
+        unmodifiedV5Install.krea2.comfyRefBoost, unmodifiedV5Install.krea2.comfyRefBoostA,
+        unmodifiedV5Install.moss.comfyRefStrength, unmodifiedV5Install.moss.comfyRefFidelity,
+        unmodifiedV5Install.moss.comfyRefWeight1, unmodifiedV5Install.moss.comfyRefWeight2,
+        unmodifiedV5Install.anima.comfyRefStrength, unmodifiedV5Install.anima.comfyRefFidelity,
+        unmodifiedV5Install.anima.comfyRefStrength2,
+    ],
+    [2, 1, 1, 0.25, 1, 1, 0.75, 0.5, 1]);
+check('v5→v6 でも使用中のユーザーワークフローと手動編集モデルは変わらない',
+    [unmodifiedV5Install.krea2.comfyActiveWorkflowId, unmodifiedV5Install.moss.comfyActiveWorkflowId,
+        unmodifiedV5Install.anima.comfyActiveWorkflowId,
+        unmodifiedV5Install.krea2.comfyModel, unmodifiedV5Install.moss.comfyModel, unmodifiedV5Install.anima.comfyModel],
     ['wf-user-krea', 'wf-user-krea', 'wf-user-krea',
         'manual-krea.safetensors', 'manual-moss.safetensors', 'manual-anima.safetensors']);
 
@@ -945,7 +1192,7 @@ check('v4→v5 でも使用中のユーザーワークフローと手動編集�
         anima: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
         krea2: engineApi.createIllustrationEngineState({
             source: {
-                comfyWorkflows: kreaV4Workflows.map(w => Object.assign({}, w)),
+                comfyWorkflows: kreaV5Workflows.map(w => Object.assign({}, w)),
                 comfyActiveWorkflowId: realDef.id,
                 comfyModel: KREA2_ANIME_MODEL,
             },
@@ -954,11 +1201,12 @@ check('v4→v5 でも使用中のユーザーワークフローと手動編集�
         moss: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
         h3: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
     };
-    engineApi.syncBundledPresetsWithVersion(activeRealInstall, 4);
-    check('v4→v5 で使用中が Real なら Anime ではなく Real の既定モデルになる',
-        [activeRealInstall.krea2.comfyActiveWorkflowId, activeRealInstall.krea2.comfyModel],
-        [realDef.id, KREA2_REAL_MODEL]);
-    // 既に v5 の状態で更に 2ref を足しても、使用中でない Anime/2ref のモデルにはならない
+    engineApi.syncBundledPresetsWithVersion(activeRealInstall, 5);
+    check('v5→v6 で使用中が Real なら Anime ではなく Real の既定モデルになる',
+        [activeRealInstall.krea2.comfyActiveWorkflowId, activeRealInstall.krea2.comfyModel,
+            activeRealInstall.krea2.comfyRefBoost, activeRealInstall.krea2.comfyRefBoostA],
+        [realDef.id, KREA2_REAL_MODEL, 2, 1]);
+    // 既に v6 の状態で更に 2ref を足しても、使用中でない Anime/2ref のモデルにはならない
     activeRealInstall.krea2.comfyWorkflows = activeRealInstall.krea2.comfyWorkflows.filter(w => w.id !== twoRefDef.id);
     activeRealInstall.krea2.comfyModel = KREA2_ANIME_MODEL;
     engineApi.addBundledPresetsToEngine(activeRealInstall.krea2, 'krea2');
@@ -967,14 +1215,14 @@ check('v4→v5 でも使用中のユーザーワークフローと手動編集�
         [realDef.id, KREA2_REAL_MODEL]);
 }
 
-// 編集済みの v4 同梱は残し、v5 を別名・別 id で追加する（Anima は内容不変なので追加しない）
-const editedV4Real = JSON.parse(oldV4Json(realDef.id));
+// 編集済みの v5 同梱は残し、v6 を別名・別 id で追加する（全5件が内容変更）
+const editedV4Real = JSON.parse(oldV5Json(realDef.id));
 editedV4Real['8'].inputs.ref_boost = 9;
 const editedV4RealJson = JSON.stringify(editedV4Real, null, 2);
-const editedV4Moss = JSON.parse(oldV4Json(mossDef.id));
+const editedV4Moss = JSON.parse(oldV5Json(mossDef.id));
 editedV4Moss['12'].inputs.strength = 0.5;
 const editedV4MossJson = JSON.stringify(editedV4Moss, null, 2);
-const editedV4Anima = JSON.parse(v4AnimaJson);
+const editedV4Anima = JSON.parse(v5AnimaJson);
 editedV4Anima['8'].inputs.strength = 0.9;
 const editedV4AnimaJson = JSON.stringify(editedV4Anima, null, 2);
 const editedV4Install = {
@@ -990,9 +1238,9 @@ const editedV4Install = {
         source: {
             comfyWorkflows: [
                 userWorkflow,
-                kreaV4Workflows[0],
+                kreaV5Workflows[0],
                 { id: realDef.id, name: realDef.name, json: editedV4RealJson },
-                kreaV4Workflows[2],
+                kreaV5Workflows[2],
             ],
             comfyActiveWorkflowId: realDef.id,
             comfyModel: 'manual-real.safetensors',
@@ -1009,9 +1257,9 @@ const editedV4Install = {
     }),
     h3: engineApi.createIllustrationEngineState({ defaultWorkflows: false }),
 };
-const editedV4Sync = engineApi.syncBundledPresetsWithVersion(editedV4Install, 4);
-check('v4 の編集済み同梱があっても changed=true', [editedV4Sync.applied, editedV4Sync.changed], [true, true]);
-check('編集済み v4 Krea2 Real は残り、未編集は同じ位置で置換、新版は別名・別 id で追加',
+const editedV4Sync = engineApi.syncBundledPresetsWithVersion(editedV4Install, 5);
+check('v5 の編集済み同梱があっても changed=true', [editedV4Sync.applied, editedV4Sync.changed], [true, true]);
+check('編集済み v5 Krea2 Real は残り、未編集は同じ位置で置換、新版は別名・別 id で追加',
     editedV4Install.krea2.comfyWorkflows.map(w => [w.id, w.name, w.json, w.bundledModel || null]),
     [
         [userWorkflow.id, userWorkflow.name, userWorkflow.json, null],
@@ -1020,38 +1268,40 @@ check('編集済み v4 Krea2 Real は残り、未編集は同じ位置で置換�
         [twoRefDef.id, twoRefDef.name, JSON.stringify(twoRefDef.object, null, 2), KREA2_ANIME_MODEL],
         [realDef.id + '-2', realDef.name + ' (2)', JSON.stringify(realDef.object, null, 2), KREA2_REAL_MODEL],
     ]);
-check('編集済み v4 Moss は残り、新版は別名・別 id で追加',
+check('編集済み v5 Moss は残り、新版は別名・別 id で追加',
     editedV4Install.moss.comfyWorkflows.map(w => [w.id, w.name, w.json, w.bundledModel || null]),
     [
         [mossDef.id, mossDef.name, editedV4MossJson, null],
         [mossDef.id + '-2', mossDef.name + ' (2)', JSON.stringify(mossDef.object, null, 2), MOSS_MODEL],
     ]);
-check('v4 で内容の変わらない編集済み Anima は残り、新版を重複追加しない',
+check('編集済み v5 Anima は残り、新版は別名・別 id で追加',
     editedV4Install.anima.comfyWorkflows.map(w => [w.id, w.name, w.json, w.bundledModel || null]),
     [
         [userWorkflow.id, userWorkflow.name, userWorkflow.json, null],
         [animaDef.id, animaDef.name, editedV4AnimaJson, null],
+        [animaDef.id + '-2', animaDef.name + ' (2)', JSON.stringify(animaDef.object, null, 2), ANIMA_MODEL],
     ]);
-check('編集済み v4 同梱の残存でも選択中ワークフローは奪わない',
+check('編集済み v5 同梱の残存でも選択中ワークフローは奪わない',
     [editedV4Install.krea2.comfyActiveWorkflowId, editedV4Install.moss.comfyActiveWorkflowId],
     [realDef.id, mossDef.id]);
-check('編集済みの使用中エントリには bundledModel が付かず手動編集モデルも上書きされない',
-    [editedV4Install.krea2.comfyModel, editedV4Install.moss.comfyModel],
-    ['manual-real.safetensors', 'manual-moss.safetensors']);
-check('編集済み v4 同梱の追加でも非モデルパラメータはプリセット既定へ',
+check('編集済みの使用中エントリには bundledModel / bundledParams が付かず手動編集モデルも上書きされない',
+    [editedV4Install.krea2.comfyModel, editedV4Install.moss.comfyModel,
+        editedV4Install.krea2.comfyWorkflows[2].bundledParams, editedV4Install.moss.comfyWorkflows[0].bundledParams],
+    ['manual-real.safetensors', 'manual-moss.safetensors', undefined, undefined]);
+check('編集済み v5 同梱の追加でも非モデルパラメータはプリセット既定へ',
     [
         editedV4Install.krea2.comfyVae, editedV4Install.krea2.comfyTextEncoder, editedV4Install.krea2.comfyDenoise,
         editedV4Install.moss.comfyVae, editedV4Install.moss.comfyTextEncoder, editedV4Install.moss.comfyDenoise,
+        editedV4Install.anima.comfyVae, editedV4Install.anima.comfyTextEncoder, editedV4Install.anima.comfyDenoise,
     ],
     [
         animeDef.params.vae, animeDef.params.text_encoder, animeDef.params.denoise,
         mossDef.params.vae, mossDef.params.text_encoder, mossDef.params.denoise,
+        animaDef.params.vae, animaDef.params.text_encoder, animaDef.params.denoise,
     ]);
-check('編集済み v4 Anima のパラメータは再適用されない',
-    editedV4Install.anima.comfyVae, 'anima-old-vae.safetensors');
 const editedV4After = JSON.stringify(editedV4Install);
-const editedV4Retry = engineApi.syncBundledPresetsWithVersion(editedV4Install, 4);
-check('同じ旧バージョン(4)で再同期しても v5 を重複追加しない',
+const editedV4Retry = engineApi.syncBundledPresetsWithVersion(editedV4Install, 5);
+check('同じ旧バージョン(5)で再同期しても v6 を重複追加しない',
     [editedV4Retry.changed, JSON.stringify(editedV4Install)], [false, editedV4After]);
 
 // ── UI 保存経路: 既定設定にバージョンマーカーがある ──────────

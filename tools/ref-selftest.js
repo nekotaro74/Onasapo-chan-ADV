@@ -52,6 +52,60 @@ check('文中の %ref1% / %ref2% を検出する',
 check('referencedReferenceTokens は参照順', illustrationUtils.referencedReferenceTokens('{"x":"%ref2% %ref1%"}'), ['ref1', 'ref2']);
 check('referencedReferenceTokens は未参照を返さない', illustrationUtils.referencedReferenceTokens('{"x":"%prompt%"}'), []);
 
+// ── A5a: 参照・編集の数値トークン ───────────────────────────
+const A5A_TOKENS = [
+    ['ref_strength', 'comfyRefStrength', 1.0],
+    ['ref_fidelity', 'comfyRefFidelity', 0.5],
+    ['ref_strength2', 'comfyRefStrength2', 1.0],
+    ['ref_weight1', 'comfyRefWeight1', 1.0],
+    ['ref_weight2', 'comfyRefWeight2', 1.0],
+    ['ref_boost', 'comfyRefBoost', 2.0],
+    ['ref_boost_a', 'comfyRefBoostA', 1.0],
+];
+A5A_TOKENS.forEach(([token]) => {
+    checkTrue('builtinTokens に ' + token + ' がある', illustrationUtils.builtinTokens().includes(token));
+    checkTrue('deferredTokens に ' + token + ' は入らない', !illustrationUtils.deferredTokens().includes(token));
+    check('カスタムプレースホルダ名に ' + token + ' は使えない', illustrationUtils.normalizeCustomToken(token), '');
+});
+const wfNumeric = {
+    '1': { class_type: 'SnapRefSimple', inputs: {
+        strength: '%ref_strength%', fidelity: '%ref_fidelity%', strength_2: '%ref_strength2%',
+        weight_1: '%ref_weight1%', weight_2: '%ref_weight2%',
+        ref_boost: '%ref_boost%', ref_boost_a: '%ref_boost_a%',
+        note: 'strength=%ref_strength%',
+    } },
+    '9': { class_type: 'SaveImage', inputs: { images: null } },
+};
+const numericPrepared = illustrationUtils.prepareWorkflow(wfNumeric, {
+    comfyRefStrength: 0.61, comfyRefFidelity: 0.42, comfyRefStrength2: 0.83,
+    comfyRefWeight1: 0.91, comfyRefWeight2: 0.72, comfyRefBoost: 2.5, comfyRefBoostA: 1.25,
+});
+checkTrue('数値トークンは prepareWorkflow で解決される（未対応エラーにしない）', numericPrepared.ok, numericPrepared.error);
+const numericInputs = numericPrepared.object && numericPrepared.object['1'].inputs;
+check('数値トークンは whole-value で数値として差し込まれる',
+    [typeof numericInputs.strength, numericInputs.strength,
+        typeof numericInputs.fidelity, numericInputs.fidelity,
+        typeof numericInputs.strength_2, numericInputs.strength_2,
+        typeof numericInputs.weight_1, numericInputs.weight_1,
+        typeof numericInputs.weight_2, numericInputs.weight_2,
+        typeof numericInputs.ref_boost, numericInputs.ref_boost,
+        typeof numericInputs.ref_boost_a, numericInputs.ref_boost_a,
+        numericInputs.note],
+    ['number', 0.61, 'number', 0.42, 'number', 0.83, 'number', 0.91, 'number', 0.72,
+        'number', 2.5, 'number', 1.25, 'strength=0.61']);
+const numericDefaults = illustrationUtils.prepareWorkflow(wfNumeric, {});
+const defaultInputs = numericDefaults.object && numericDefaults.object['1'].inputs;
+check('数値トークンは未設定時に既定値へフォールバックする',
+    [defaultInputs.strength, defaultInputs.fidelity, defaultInputs.strength_2,
+        defaultInputs.weight_1, defaultInputs.weight_2, defaultInputs.ref_boost, defaultInputs.ref_boost_a],
+    [1.0, 0.5, 1.0, 1.0, 1.0, 2.0, 1.0]);
+checkTrue('UI に 参照・編集パラメータ のグループと入力欄がある',
+    html.includes('参照・編集パラメータ')
+    && A5A_TOKENS.every(([token]) => html.includes('%' + token + '%'))
+    && ['comfy-ref-strength', 'comfy-ref-fidelity', 'comfy-ref-strength2',
+        'comfy-ref-weight1', 'comfy-ref-weight2', 'comfy-ref-boost', 'comfy-ref-boost-a']
+        .every(id => html.includes(`id="${id}"`)));
+
 // ── 保存値の正規化 ──────────────────────────────────────────
 check('normalize は {ref1, ref2} に揃える', illustrationUtils.normalizeIllustrationRefImages({ ref1: PNG_DATA_URL }),
     { ref1: PNG_DATA_URL, ref2: '' });
