@@ -9181,13 +9181,14 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             for (let i = 0; i < DEFAULT_COMFY_LORA_SLOTS; i++) slots.push({ name: '', strength: 1 });
             return slots;
         };
-        // ── 同梱する実績プリセット（A3 / A3b / A3c）──────────────────
+        // ── 同梱する実績プリセット（A3 / A3b / A3c / A3d）──────────────
         // voice-call-deploy/presets/*.json（Krea2 3件・Moss 1件）と
         // anima_artist_asym_preset.json（Anima SnapRef ArtistMix Asym）をアプリ内蔵のワークフロー形式へ変換したもの。
         // 参照画像トークンは A2 の %ref1% / %ref2% へ、%checkpoint% は %model% へ置換済み。
-        // LoRA: 各プリセットの loras は空。Krea2/Moss は固定名の LoRA ノードをそのまま同梱し、
-        // Anima SnapRef は %loraN% / %lora_strN% を参照する Power Lora Loader を持つ。
-        const BUNDLED_PRESETS_VERSION = 3;
+        // LoRA: 各プリセットの loras は空。Krea2 は固定の Identity Edit LoRA の後段に、
+        // Moss は UNET/CLIP の直後に、%loraN% / %lora_strN% を参照する Power Lora Loader を持つ。
+        // Anima SnapRef も %loraN% / %lora_strN% を参照する Power Lora Loader を持つ。
+        const BUNDLED_PRESETS_VERSION = 4;
         const BUNDLED_PRESETS_SETTING_KEY = 'bundledPresetsVersion';
         // ── シーンプロンプトのモデル別テンプレート（A4）────────────────
         // LINE風アプリへ登録済みの「既定（うみ作）」を正本としてそのまま移植する。
@@ -9216,6 +9217,9 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "height": 1536,
                     "sampler": "euler",
                     "scheduler": "simple",
+                    "text_encoder": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                    "vae": "qwen_image_vae.safetensors",
+                    "denoise": 1.0,
                     "negative": "worst quality, low quality, bad anatomy, extra fingers, missing fingers, fused fingers, mutated hands, deformed, blurry, watermark, text, photorealistic, realistic, 3d, cgi",
                     "loras": []
                 },
@@ -9230,7 +9234,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "2": {
                         "class_type": "CLIPLoader",
                         "inputs": {
-                            "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                            "clip_name": "%text_encoder%",
                             "type": "krea2",
                             "device": "default"
                         }
@@ -9238,7 +9242,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "3": {
                         "class_type": "VAELoader",
                         "inputs": {
-                            "vae_name": "qwen_image_vae.safetensors"
+                            "vae_name": "%vae%"
                         }
                     },
                     "4": {
@@ -9288,7 +9292,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "Krea2EditModelPatch",
                         "inputs": {
                             "model": [
-                                "4",
+                                "14",
                                 0
                             ],
                             "source_latent": [
@@ -9316,7 +9320,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "Krea2EditGroundedEncode",
                         "inputs": {
                             "clip": [
-                                "4",
+                                "14",
                                 1
                             ],
                             "image": [
@@ -9332,7 +9336,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "Krea2EditGroundedEncode",
                         "inputs": {
                             "clip": [
-                                "4",
+                                "14",
                                 1
                             ],
                             "image": [
@@ -9368,7 +9372,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                             "cfg": "%cfg%",
                             "sampler_name": "%sampler%",
                             "scheduler": "%scheduler%",
-                            "denoise": 1
+                            "denoise": "%denoise%"
                         }
                     },
                     "12": {
@@ -9392,6 +9396,42 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                                 0
                             ],
                             "filename_prefix": "LINEApp/_gen"
+                        }
+                    },
+                    "14": {
+                        "class_type": "Power Lora Loader (rgthree)",
+                        "inputs": {
+                            "PowerLoraLoaderHeaderWidget": {
+                                "type": "PowerLoraLoaderHeaderWidget"
+                            },
+                            "lora_1": {
+                                "on": false,
+                                "lora": "%lora1%",
+                                "strength": "%lora_str1%"
+                            },
+                            "lora_2": {
+                                "on": false,
+                                "lora": "%lora2%",
+                                "strength": "%lora_str2%"
+                            },
+                            "lora_3": {
+                                "on": false,
+                                "lora": "%lora3%",
+                                "strength": "%lora_str3%"
+                            },
+                            "lora_4": {
+                                "on": false,
+                                "lora": "%lora4%",
+                                "strength": "%lora_str4%"
+                            },
+                            "model": [
+                                "4",
+                                0
+                            ],
+                            "clip": [
+                                "4",
+                                1
+                            ]
                         }
                     }
                 }
@@ -9407,6 +9447,9 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "height": 1536,
                     "sampler": "euler",
                     "scheduler": "simple",
+                    "text_encoder": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                    "vae": "qwen_image_vae.safetensors",
+                    "denoise": 1.0,
                     "negative": "worst quality, low quality, bad anatomy, extra fingers, missing fingers, fused fingers, mutated hands, deformed, blurry, watermark, text, anime, illustration, painting, doll-like skin, plastic skin",
                     "loras": []
                 },
@@ -9421,7 +9464,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "2": {
                         "class_type": "CLIPLoader",
                         "inputs": {
-                            "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                            "clip_name": "%text_encoder%",
                             "type": "krea2",
                             "device": "default"
                         }
@@ -9429,7 +9472,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "3": {
                         "class_type": "VAELoader",
                         "inputs": {
-                            "vae_name": "qwen_image_vae.safetensors"
+                            "vae_name": "%vae%"
                         }
                     },
                     "4": {
@@ -9479,7 +9522,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "Krea2EditModelPatch",
                         "inputs": {
                             "model": [
-                                "4",
+                                "14",
                                 0
                             ],
                             "source_latent": [
@@ -9507,7 +9550,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "Krea2EditGroundedEncode",
                         "inputs": {
                             "clip": [
-                                "4",
+                                "14",
                                 1
                             ],
                             "image": [
@@ -9523,7 +9566,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "Krea2EditGroundedEncode",
                         "inputs": {
                             "clip": [
-                                "4",
+                                "14",
                                 1
                             ],
                             "image": [
@@ -9559,7 +9602,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                             "cfg": "%cfg%",
                             "sampler_name": "%sampler%",
                             "scheduler": "%scheduler%",
-                            "denoise": 1
+                            "denoise": "%denoise%"
                         }
                     },
                     "12": {
@@ -9584,6 +9627,42 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                             ],
                             "filename_prefix": "LINEApp/_gen"
                         }
+                    },
+                    "14": {
+                        "class_type": "Power Lora Loader (rgthree)",
+                        "inputs": {
+                            "PowerLoraLoaderHeaderWidget": {
+                                "type": "PowerLoraLoaderHeaderWidget"
+                            },
+                            "lora_1": {
+                                "on": false,
+                                "lora": "%lora1%",
+                                "strength": "%lora_str1%"
+                            },
+                            "lora_2": {
+                                "on": false,
+                                "lora": "%lora2%",
+                                "strength": "%lora_str2%"
+                            },
+                            "lora_3": {
+                                "on": false,
+                                "lora": "%lora3%",
+                                "strength": "%lora_str3%"
+                            },
+                            "lora_4": {
+                                "on": false,
+                                "lora": "%lora4%",
+                                "strength": "%lora_str4%"
+                            },
+                            "model": [
+                                "4",
+                                0
+                            ],
+                            "clip": [
+                                "4",
+                                1
+                            ]
+                        }
                     }
                 }
             },
@@ -9596,6 +9675,9 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "cfg": 1,
                     "width": 1024,
                     "height": 1536,
+                    "text_encoder": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                    "vae": "qwen_image_vae.safetensors",
+                    "denoise": 1.0,
                     "negative": "worst quality, low quality, bad anatomy, extra fingers, missing fingers, fused fingers, mutated hands, deformed, blurry, watermark, text, duplicate person, same face twice",
                     "loras": []
                 },
@@ -9610,7 +9692,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "2": {
                         "class_type": "CLIPLoader",
                         "inputs": {
-                            "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                            "clip_name": "%text_encoder%",
                             "type": "krea2",
                             "device": "default"
                         }
@@ -9618,7 +9700,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "3": {
                         "class_type": "VAELoader",
                         "inputs": {
-                            "vae_name": "qwen_image_vae.safetensors"
+                            "vae_name": "%vae%"
                         }
                     },
                     "4": {
@@ -9687,7 +9769,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "Krea2EditModelPatch",
                         "inputs": {
                             "model": [
-                                "4",
+                                "16",
                                 0
                             ],
                             "source_latent": [
@@ -9725,7 +9807,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "Krea2EditGroundedEncode",
                         "inputs": {
                             "clip": [
-                                "4",
+                                "16",
                                 1
                             ],
                             "image": [
@@ -9745,7 +9827,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "Krea2EditGroundedEncode",
                         "inputs": {
                             "clip": [
-                                "4",
+                                "16",
                                 1
                             ],
                             "image": [
@@ -9785,7 +9867,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                             "cfg": "%cfg%",
                             "sampler_name": "euler",
                             "scheduler": "simple",
-                            "denoise": 1
+                            "denoise": "%denoise%"
                         }
                     },
                     "14": {
@@ -9810,6 +9892,42 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                             ],
                             "filename_prefix": "LINEApp/_gen"
                         }
+                    },
+                    "16": {
+                        "class_type": "Power Lora Loader (rgthree)",
+                        "inputs": {
+                            "PowerLoraLoaderHeaderWidget": {
+                                "type": "PowerLoraLoaderHeaderWidget"
+                            },
+                            "lora_1": {
+                                "on": false,
+                                "lora": "%lora1%",
+                                "strength": "%lora_str1%"
+                            },
+                            "lora_2": {
+                                "on": false,
+                                "lora": "%lora2%",
+                                "strength": "%lora_str2%"
+                            },
+                            "lora_3": {
+                                "on": false,
+                                "lora": "%lora3%",
+                                "strength": "%lora_str3%"
+                            },
+                            "lora_4": {
+                                "on": false,
+                                "lora": "%lora4%",
+                                "strength": "%lora_str4%"
+                            },
+                            "model": [
+                                "4",
+                                0
+                            ],
+                            "clip": [
+                                "4",
+                                1
+                            ]
+                        }
                     }
                 }
             },
@@ -9824,6 +9942,9 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "height": 1536,
                     "sampler": "euler",
                     "scheduler": "sgm_uniform",
+                    "text_encoder": "Moss Image\\qwen3.5_9b_int8_convrot.safetensors",
+                    "vae": "Moss Image\\flux2-vae_small.safetensors",
+                    "denoise": 1.0,
                     "negative": "worst quality, bad anatomy, watermark, photorealistic, realistic, 3d, cgi, gibberish text, small text, tiny letters, narration box, caption box, text box, signs, miniskirt, masculine hands",
                     "loras": []
                 },
@@ -9838,7 +9959,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "2": {
                         "class_type": "CLIPLoader",
                         "inputs": {
-                            "clip_name": "Moss Image\\qwen3.5_9b_int8_convrot.safetensors",
+                            "clip_name": "%text_encoder%",
                             "type": "moss_image",
                             "device": "default"
                         }
@@ -9846,15 +9967,15 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     "3": {
                         "class_type": "VAELoader",
                         "inputs": {
-                            "vae_name": "Moss Image\\flux2-vae_small.safetensors"
+                            "vae_name": "%vae%"
                         }
                     },
                     "4": {
                         "class_type": "CLIPTextEncode",
                         "inputs": {
                             "clip": [
-                                "2",
-                                0
+                                "15",
+                                1
                             ],
                             "text": "%prompt%"
                         }
@@ -9863,8 +9984,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "CLIPTextEncode",
                         "inputs": {
                             "clip": [
-                                "2",
-                                0
+                                "15",
+                                1
                             ],
                             "text": "%negative_prompt%"
                         }
@@ -9873,7 +9994,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "SkipLayerGuidanceDiTSimple",
                         "inputs": {
                             "model": [
-                                "1",
+                                "15",
                                 0
                             ],
                             "double_layers": "",
@@ -9914,7 +10035,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                                 "8",
                                 0
                             ],
-                            "denoise": 1
+                            "denoise": "%denoise%"
                         }
                     },
                     "10": {
@@ -9964,6 +10085,42 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "class_type": "MOSSFETVAELoader",
                         "inputs": {
                             "vae_name": "Moss Image\\mossfet_v2.safetensors"
+                        }
+                    },
+                    "15": {
+                        "class_type": "Power Lora Loader (rgthree)",
+                        "inputs": {
+                            "PowerLoraLoaderHeaderWidget": {
+                                "type": "PowerLoraLoaderHeaderWidget"
+                            },
+                            "lora_1": {
+                                "on": false,
+                                "lora": "%lora1%",
+                                "strength": "%lora_str1%"
+                            },
+                            "lora_2": {
+                                "on": false,
+                                "lora": "%lora2%",
+                                "strength": "%lora_str2%"
+                            },
+                            "lora_3": {
+                                "on": false,
+                                "lora": "%lora3%",
+                                "strength": "%lora_str3%"
+                            },
+                            "lora_4": {
+                                "on": false,
+                                "lora": "%lora4%",
+                                "strength": "%lora_str4%"
+                            },
+                            "model": [
+                                "1",
+                                0
+                            ],
+                            "clip": [
+                                "2",
+                                0
+                            ]
                         }
                     }
                 }
@@ -10150,22 +10307,23 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 }
             }
         ];
-        // v2（A3b まで）の同梱ワークフロー。既存インストールの保存 JSON が
-        // これと完全に一致する（＝利用者が編集していない）ときだけ v3 へ置き換える。
+        // v3（A3c まで）の同梱ワークフロー（内容が変わった4件）。既存インストールの保存 JSON が
+        // これと完全に一致する（＝利用者が編集していない）ときだけ v4 へ置き換える。
+        // Anima SnapRef は v4 で内容が変わらないため、ここには含めない。
         const BUNDLED_PRESETS_PREVIOUS_OBJECTS = {
-            "wf-bundled-anima-snapref-artist-asym": {
+            "wf-bundled-krea2-identity-anime": {
                 "1": {
                     "class_type": "UNETLoader",
                     "inputs": {
-                        "unet_name": "%model%",
+                        "unet_name": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
                         "weight_dtype": "default"
                     }
                 },
                 "2": {
                     "class_type": "CLIPLoader",
                     "inputs": {
-                        "clip_name": "Anima\\qwen_3_06b_base.safetensors",
-                        "type": "stable_diffusion",
+                        "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                        "type": "krea2",
                         "device": "default"
                     }
                 },
@@ -10175,22 +10333,37 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "vae_name": "qwen_image_vae.safetensors"
                     }
                 },
-                "5": {
-                    "class_type": "CLIPTextEncode",
+                "4": {
+                    "class_type": "LoraLoader",
                     "inputs": {
-                        "text": "%prompt%",
+                        "model": [
+                            "1",
+                            0
+                        ],
                         "clip": [
                             "2",
                             0
-                        ]
+                        ],
+                        "lora_name": "Krea2\\編集系\\krea2_identity_edit_v2.safetensors",
+                        "strength_model": 1,
+                        "strength_clip": 1
+                    }
+                },
+                "5": {
+                    "class_type": "LoadImage",
+                    "inputs": {
+                        "image": "%ref1%"
                     }
                 },
                 "6": {
-                    "class_type": "CLIPTextEncode",
+                    "class_type": "VAEEncode",
                     "inputs": {
-                        "text": "%negative_prompt%",
-                        "clip": [
-                            "2",
+                        "pixels": [
+                            "5",
+                            0
+                        ],
+                        "vae": [
+                            "3",
                             0
                         ]
                     }
@@ -10204,31 +10377,66 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     }
                 },
                 "8": {
-                    "class_type": "SnapRefSimple",
+                    "class_type": "Krea2EditModelPatch",
                     "inputs": {
                         "model": [
-                            "1",
+                            "4",
                             0
                         ],
-                        "clip": [
-                            "2",
+                        "source_latent": [
+                            "6",
                             0
                         ],
                         "vae": [
                             "3",
                             0
                         ],
-                        "adapter": "Anima\\制御系\\snapref_v3.safetensors",
-                        "reference": "%ref1%",
-                        "reference_2": "%ref2%",
-                        "mode": "Character & Style",
-                        "strength": 0.75,
-                        "fidelity": 0.5,
-                        "two_characters": true,
-                        "strength_2": 1
+                        "source_image": [
+                            "5",
+                            0
+                        ],
+                        "target_latent": [
+                            "7",
+                            0
+                        ],
+                        "ref_boost": 2,
+                        "ref_boost_a": 1,
+                        "fit_mode": "fit"
                     }
                 },
                 "9": {
+                    "class_type": "Krea2EditGroundedEncode",
+                    "inputs": {
+                        "clip": [
+                            "4",
+                            1
+                        ],
+                        "image": [
+                            "5",
+                            0
+                        ],
+                        "prompt": "%prompt%",
+                        "grounding_px": 768,
+                        "system_prompt": ""
+                    }
+                },
+                "10": {
+                    "class_type": "Krea2EditGroundedEncode",
+                    "inputs": {
+                        "clip": [
+                            "4",
+                            1
+                        ],
+                        "image": [
+                            "5",
+                            0
+                        ],
+                        "prompt": "%negative_prompt%",
+                        "grounding_px": 768,
+                        "system_prompt": ""
+                    }
+                },
+                "11": {
                     "class_type": "KSampler",
                     "inputs": {
                         "model": [
@@ -10236,11 +10444,11 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                             0
                         ],
                         "positive": [
-                            "5",
+                            "9",
                             0
                         ],
                         "negative": [
-                            "6",
+                            "10",
                             0
                         ],
                         "latent_image": [
@@ -10255,11 +10463,11 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         "denoise": 1
                     }
                 },
-                "10": {
+                "12": {
                     "class_type": "VAEDecode",
                     "inputs": {
                         "samples": [
-                            "9",
+                            "11",
                             0
                         ],
                         "vae": [
@@ -10268,14 +10476,543 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                         ]
                     }
                 },
+                "13": {
+                    "class_type": "SaveImage",
+                    "inputs": {
+                        "images": [
+                            "12",
+                            0
+                        ],
+                        "filename_prefix": "LINEApp/_gen"
+                    }
+                }
+            },
+            "wf-bundled-krea2-identity-real": {
+                "1": {
+                    "class_type": "UNETLoader",
+                    "inputs": {
+                        "unet_name": "Krea2\\kroma-v0.3-txtfusion-edition-turbo-int8-convrot-simple.safetensors",
+                        "weight_dtype": "default"
+                    }
+                },
+                "2": {
+                    "class_type": "CLIPLoader",
+                    "inputs": {
+                        "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                        "type": "krea2",
+                        "device": "default"
+                    }
+                },
+                "3": {
+                    "class_type": "VAELoader",
+                    "inputs": {
+                        "vae_name": "qwen_image_vae.safetensors"
+                    }
+                },
+                "4": {
+                    "class_type": "LoraLoader",
+                    "inputs": {
+                        "model": [
+                            "1",
+                            0
+                        ],
+                        "clip": [
+                            "2",
+                            0
+                        ],
+                        "lora_name": "Krea2\\編集系\\krea2_identity_edit_v2.safetensors",
+                        "strength_model": 1,
+                        "strength_clip": 1
+                    }
+                },
+                "5": {
+                    "class_type": "LoadImage",
+                    "inputs": {
+                        "image": "%ref1%"
+                    }
+                },
+                "6": {
+                    "class_type": "VAEEncode",
+                    "inputs": {
+                        "pixels": [
+                            "5",
+                            0
+                        ],
+                        "vae": [
+                            "3",
+                            0
+                        ]
+                    }
+                },
+                "7": {
+                    "class_type": "EmptyLatentImage",
+                    "inputs": {
+                        "width": "%width%",
+                        "height": "%height%",
+                        "batch_size": 1
+                    }
+                },
+                "8": {
+                    "class_type": "Krea2EditModelPatch",
+                    "inputs": {
+                        "model": [
+                            "4",
+                            0
+                        ],
+                        "source_latent": [
+                            "6",
+                            0
+                        ],
+                        "vae": [
+                            "3",
+                            0
+                        ],
+                        "source_image": [
+                            "5",
+                            0
+                        ],
+                        "target_latent": [
+                            "7",
+                            0
+                        ],
+                        "ref_boost": 2,
+                        "ref_boost_a": 1,
+                        "fit_mode": "fit"
+                    }
+                },
+                "9": {
+                    "class_type": "Krea2EditGroundedEncode",
+                    "inputs": {
+                        "clip": [
+                            "4",
+                            1
+                        ],
+                        "image": [
+                            "5",
+                            0
+                        ],
+                        "prompt": "%prompt%",
+                        "grounding_px": 768,
+                        "system_prompt": ""
+                    }
+                },
+                "10": {
+                    "class_type": "Krea2EditGroundedEncode",
+                    "inputs": {
+                        "clip": [
+                            "4",
+                            1
+                        ],
+                        "image": [
+                            "5",
+                            0
+                        ],
+                        "prompt": "%negative_prompt%",
+                        "grounding_px": 768,
+                        "system_prompt": ""
+                    }
+                },
+                "11": {
+                    "class_type": "KSampler",
+                    "inputs": {
+                        "model": [
+                            "8",
+                            0
+                        ],
+                        "positive": [
+                            "9",
+                            0
+                        ],
+                        "negative": [
+                            "10",
+                            0
+                        ],
+                        "latent_image": [
+                            "7",
+                            0
+                        ],
+                        "seed": "%seed%",
+                        "steps": "%steps%",
+                        "cfg": "%cfg%",
+                        "sampler_name": "%sampler%",
+                        "scheduler": "%scheduler%",
+                        "denoise": 1
+                    }
+                },
+                "12": {
+                    "class_type": "VAEDecode",
+                    "inputs": {
+                        "samples": [
+                            "11",
+                            0
+                        ],
+                        "vae": [
+                            "3",
+                            0
+                        ]
+                    }
+                },
+                "13": {
+                    "class_type": "SaveImage",
+                    "inputs": {
+                        "images": [
+                            "12",
+                            0
+                        ],
+                        "filename_prefix": "LINEApp/_gen"
+                    }
+                }
+            },
+            "wf-bundled-krea2-identity-2ref-anime": {
+                "1": {
+                    "class_type": "UNETLoader",
+                    "inputs": {
+                        "unet_name": "Krea2\\Krea2_for comic\\krea2_turbo_anime_int8_convrot.safetensors",
+                        "weight_dtype": "default"
+                    }
+                },
+                "2": {
+                    "class_type": "CLIPLoader",
+                    "inputs": {
+                        "clip_name": "Krea2\\Krea2-Engineer-V1-fp8_scaled.safetensors",
+                        "type": "krea2",
+                        "device": "default"
+                    }
+                },
+                "3": {
+                    "class_type": "VAELoader",
+                    "inputs": {
+                        "vae_name": "qwen_image_vae.safetensors"
+                    }
+                },
+                "4": {
+                    "class_type": "LoraLoader",
+                    "inputs": {
+                        "model": [
+                            "1",
+                            0
+                        ],
+                        "clip": [
+                            "2",
+                            0
+                        ],
+                        "lora_name": "Krea2\\編集系\\krea2_identity_edit_v2.safetensors",
+                        "strength_model": 1,
+                        "strength_clip": 1
+                    }
+                },
+                "5": {
+                    "class_type": "LoadImage",
+                    "inputs": {
+                        "image": "%ref1%"
+                    }
+                },
+                "6": {
+                    "class_type": "VAEEncode",
+                    "inputs": {
+                        "pixels": [
+                            "5",
+                            0
+                        ],
+                        "vae": [
+                            "3",
+                            0
+                        ]
+                    }
+                },
+                "7": {
+                    "class_type": "LoadImage",
+                    "inputs": {
+                        "image": "%ref2%"
+                    }
+                },
+                "8": {
+                    "class_type": "VAEEncode",
+                    "inputs": {
+                        "pixels": [
+                            "7",
+                            0
+                        ],
+                        "vae": [
+                            "3",
+                            0
+                        ]
+                    }
+                },
+                "9": {
+                    "class_type": "EmptyLatentImage",
+                    "inputs": {
+                        "width": "%width%",
+                        "height": "%height%",
+                        "batch_size": 1
+                    }
+                },
+                "10": {
+                    "class_type": "Krea2EditModelPatch",
+                    "inputs": {
+                        "model": [
+                            "4",
+                            0
+                        ],
+                        "source_latent": [
+                            "6",
+                            0
+                        ],
+                        "source_latent_b": [
+                            "8",
+                            0
+                        ],
+                        "vae": [
+                            "3",
+                            0
+                        ],
+                        "source_image": [
+                            "5",
+                            0
+                        ],
+                        "source_image_b": [
+                            "7",
+                            0
+                        ],
+                        "target_latent": [
+                            "9",
+                            0
+                        ],
+                        "ref_boost": 2.5,
+                        "ref_boost_a": 1,
+                        "fit_mode": "fit",
+                        "ref_position": "beside (right of target)",
+                        "ref_position_a": "aligned (trained)"
+                    }
+                },
+                "11": {
+                    "class_type": "Krea2EditGroundedEncode",
+                    "inputs": {
+                        "clip": [
+                            "4",
+                            1
+                        ],
+                        "image": [
+                            "5",
+                            0
+                        ],
+                        "image_b": [
+                            "7",
+                            0
+                        ],
+                        "prompt": "%prompt%",
+                        "grounding_px": 768,
+                        "system_prompt": ""
+                    }
+                },
+                "12": {
+                    "class_type": "Krea2EditGroundedEncode",
+                    "inputs": {
+                        "clip": [
+                            "4",
+                            1
+                        ],
+                        "image": [
+                            "5",
+                            0
+                        ],
+                        "image_b": [
+                            "7",
+                            0
+                        ],
+                        "prompt": "%negative_prompt%",
+                        "grounding_px": 768,
+                        "system_prompt": ""
+                    }
+                },
+                "13": {
+                    "class_type": "KSampler",
+                    "inputs": {
+                        "model": [
+                            "10",
+                            0
+                        ],
+                        "positive": [
+                            "11",
+                            0
+                        ],
+                        "negative": [
+                            "12",
+                            0
+                        ],
+                        "latent_image": [
+                            "9",
+                            0
+                        ],
+                        "seed": "%seed%",
+                        "steps": "%steps%",
+                        "cfg": "%cfg%",
+                        "sampler_name": "euler",
+                        "scheduler": "simple",
+                        "denoise": 1
+                    }
+                },
+                "14": {
+                    "class_type": "VAEDecode",
+                    "inputs": {
+                        "samples": [
+                            "13",
+                            0
+                        ],
+                        "vae": [
+                            "3",
+                            0
+                        ]
+                    }
+                },
+                "15": {
+                    "class_type": "SaveImage",
+                    "inputs": {
+                        "images": [
+                            "14",
+                            0
+                        ],
+                        "filename_prefix": "LINEApp/_gen"
+                    }
+                }
+            },
+            "wf-bundled-moss-snapref-house": {
+                "1": {
+                    "class_type": "UNETLoader",
+                    "inputs": {
+                        "unet_name": "Moss Image\\CottonMoss_test_turbo.safetensors",
+                        "weight_dtype": "default"
+                    }
+                },
+                "2": {
+                    "class_type": "CLIPLoader",
+                    "inputs": {
+                        "clip_name": "Moss Image\\qwen3.5_9b_int8_convrot.safetensors",
+                        "type": "moss_image",
+                        "device": "default"
+                    }
+                },
+                "3": {
+                    "class_type": "VAELoader",
+                    "inputs": {
+                        "vae_name": "Moss Image\\flux2-vae_small.safetensors"
+                    }
+                },
+                "4": {
+                    "class_type": "CLIPTextEncode",
+                    "inputs": {
+                        "clip": [
+                            "2",
+                            0
+                        ],
+                        "text": "%prompt%"
+                    }
+                },
+                "5": {
+                    "class_type": "CLIPTextEncode",
+                    "inputs": {
+                        "clip": [
+                            "2",
+                            0
+                        ],
+                        "text": "%negative_prompt%"
+                    }
+                },
+                "7": {
+                    "class_type": "SkipLayerGuidanceDiTSimple",
+                    "inputs": {
+                        "model": [
+                            "1",
+                            0
+                        ],
+                        "double_layers": "",
+                        "single_layers": "32",
+                        "start_percent": 0,
+                        "end_percent": 1
+                    }
+                },
+                "8": {
+                    "class_type": "EmptyLatentImage",
+                    "inputs": {
+                        "width": "%width%",
+                        "height": "%height%",
+                        "batch_size": 1
+                    }
+                },
+                "9": {
+                    "class_type": "KSampler",
+                    "inputs": {
+                        "model": [
+                            "12",
+                            0
+                        ],
+                        "seed": "%seed%",
+                        "steps": "%steps%",
+                        "cfg": "%cfg%",
+                        "sampler_name": "%sampler%",
+                        "scheduler": "%scheduler%",
+                        "positive": [
+                            "4",
+                            0
+                        ],
+                        "negative": [
+                            "5",
+                            0
+                        ],
+                        "latent_image": [
+                            "8",
+                            0
+                        ],
+                        "denoise": 1
+                    }
+                },
+                "10": {
+                    "class_type": "VAEDecode",
+                    "inputs": {
+                        "samples": [
+                            "9",
+                            0
+                        ],
+                        "vae": [
+                            "14",
+                            0
+                        ]
+                    }
+                },
                 "11": {
                     "class_type": "SaveImage",
                     "inputs": {
-                        "filename_prefix": "LINEApp/_gen",
                         "images": [
                             "10",
                             0
-                        ]
+                        ],
+                        "filename_prefix": "LINEApp/_gen"
+                    }
+                },
+                "12": {
+                    "class_type": "SnapRefMoss",
+                    "inputs": {
+                        "model": [
+                            "7",
+                            0
+                        ],
+                        "vae": [
+                            "3",
+                            0
+                        ],
+                        "adapter": "snapref_moss_v1_pre1.safetensors",
+                        "strength": 1,
+                        "fidelity": 0.25,
+                        "reference_1": "%ref1%",
+                        "reference_2": "%ref2%",
+                        "weight_1": 1,
+                        "weight_2": 1
+                    }
+                },
+                "14": {
+                    "class_type": "MOSSFETVAELoader",
+                    "inputs": {
+                        "vae_name": "Moss Image\\mossfet_v2.safetensors"
                     }
                 }
             }
