@@ -8332,9 +8332,19 @@ font-size: 1.142em !important;
                                 挿絵生成用プロンプト
                             </summary>
                             <div style="padding: 10px; padding-top: 5px;">
+                                <label for="template-preset-select">テンプレートプリセット:</label>
+                                <select id="template-preset-select" aria-label="テンプレートプリセット"></select>
+                                <label for="template-preset-name" style="margin-top: 8px;">プリセット名:</label>
+                                <input type="text" id="template-preset-name" aria-label="テンプレートプリセット名" placeholder="プリセット名">
+                                <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;">
+                                    <button type="button" id="template-preset-add-btn" class="add-api-key-btn" style="flex: 1 1 auto;">追加</button>
+                                    <button type="button" id="template-preset-delete-btn" class="settings-action-button" style="font-size: 12px;" disabled>削除</button>
+                                </div>
+                                <label for="comfy-image-prompt-template" style="margin-top: 10px;">挿絵生成用プロンプト:</label>
                                 <textarea id="comfy-image-prompt-template" rows="12" aria-label="挿絵生成用プロンプト"></textarea>
                                 <p style="font-size: 11px; color: var(--text-secondary); margin-top: -5px;">
-                                    ※ 本編のチャット履歴を文脈にしたうえで、この指示文でクラウドLLMに挿絵用の文を書かせます。その文はチャットには残さず、画像生成だけに使います。
+                                    ※ 本編のチャット履歴を文脈にしたうえで、この指示文でクラウドLLMに挿絵用の文を書かせます。その文はチャットには残さず、画像生成だけに使います。<br>
+                                    ※ このプリセットはエンジンごとに保持し、選んでいるプリセットの本文が生成に使われます。
                                 </p>
                                 <button id="comfy-template-reset-btn" class="settings-action-button" style="font-size: 12px;">既定に戻す</button>
                             </div>
@@ -10833,6 +10843,191 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 changed: true,
             };
         };
+        // ── 挿絵生成用プロンプトのテンプレートプリセット（A5c、エンジン別）──────
+        const TEMPLATE_PRESETS_VERSION = 1;
+        const TEMPLATE_PRESETS_SETTING_KEY = 'templatePresetsVersion';
+        const CURRENT_TEMPLATE_PRESET_NAME = '現在の設定';
+        const DEFAULT_TEMPLATE_PRESET_TEXTS = {
+            krea2: [
+                {
+                    id: 'tp-krea2-anime',
+                    name: 'Krea2 アニメ系',
+                    text: `Write one English paragraph as the prompt for an anime-style image-editing model. Describe only the scene from the conversation in natural English sentences: the pose, action, expression, clothing and location, as a Japanese anime illustration. Do not describe the person's face or hair; their appearance is given separately and must stay exactly the same as the reference image. No tag lists. Output only the paragraph.`,
+                },
+                {
+                    id: 'tp-krea2-real',
+                    name: 'Krea2 リアル系',
+                    text: `Write one English paragraph as the prompt for a photorealistic image-editing model. Describe only the scene from the conversation in natural English sentences: the pose, action, expression, clothing and location, as a realistic photograph with natural skin texture and real lighting. Never use anime, illustration or tag-style vocabulary. Do not describe the person's face or hair; their appearance is given separately and must stay exactly the same person as the reference photo. Output only the paragraph.`,
+                },
+            ],
+            moss: [
+                {
+                    id: 'tp-moss-anime',
+                    name: 'Moss アニメ系',
+                    text: `Write the illustration prompt as direct English descriptions of only what is visible in the scene: who is where, pose, expression, clothing and background, as a Japanese anime illustration. Do not describe the person's face or hair; their appearance is given separately and must stay the same as the reference image. No unseen details, no inner feelings, no tag lists. Output only the prompt text.`,
+                },
+                {
+                    id: 'tp-moss-real',
+                    name: 'Moss リアル系',
+                    text: `Write the image prompt as direct English descriptions of only what is visible in the scene: who is where, pose, expression, clothing and background, as a photorealistic photograph. Do not describe the person's face or hair; their appearance is given separately and must stay exactly the same person as the reference photo. No unseen details, no inner feelings, no anime or tag-style vocabulary. Output only the prompt text.`,
+                },
+            ],
+        };
+        const defaultTemplatePresetDefs = (engineId) => {
+            if (Object.prototype.hasOwnProperty.call(DEFAULT_TEMPLATE_PRESET_TEXTS, engineId)) {
+                return DEFAULT_TEMPLATE_PRESET_TEXTS[engineId].map(item => ({
+                    id: item.id, name: item.name, text: item.text,
+                }));
+            }
+            return [{ id: 'tp-' + engineId + '-default', name: '既定', text: DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE }];
+        };
+        const normalizeTemplatePresetList = (rawList) => {
+            const list = [];
+            const usedIds = new Set();
+            (Array.isArray(rawList) ? rawList : []).forEach((item, index) => {
+                if (!item || typeof item !== 'object') return;
+                let id = (typeof item.id === 'string' && item.id) ? item.id : ('tp-item-' + (index + 1));
+                while (usedIds.has(id)) id = id + '-2';
+                usedIds.add(id);
+                const name = (typeof item.name === 'string' && item.name.trim()) ? item.name.trim() : ('プリセット ' + (list.length + 1));
+                const text = typeof item.text === 'string' ? item.text : '';
+                list.push({ id: id, name: name, text: text });
+            });
+            return list;
+        };
+        const findTemplatePresetById = (presets, id) => {
+            if (!Array.isArray(presets)) return null;
+            return presets.find(preset => preset && preset.id === id) || null;
+        };
+        const selectTemplatePresetPure = (presets, id) => {
+            const list = Array.isArray(presets) ? presets : [];
+            if (list.some(preset => preset && preset.id === id)) return id;
+            return list[0] && list[0].id ? list[0].id : '';
+        };
+        const buildFreshTemplatePresetsForEngine = (engineId) => {
+            const presets = defaultTemplatePresetDefs(engineId).map((def, index) => ({
+                id: def.id || ('tp-' + engineId + '-' + (index + 1)),
+                name: def.name,
+                text: def.text,
+            }));
+            return { presets: presets, activePromptTemplatePresetId: presets[0] ? presets[0].id : '' };
+        };
+        // 既存インストール: いまのテンプレート本文を '現在の設定' として先頭に置き、新既定を後ろへ非アクティブで足す
+        const buildMigratedTemplatePresetsForEngine = (engineId, currentText) => {
+            const text = typeof currentText === 'string' ? currentText : DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE;
+            const current = {
+                id: 'tp-' + engineId + '-current',
+                name: CURRENT_TEMPLATE_PRESET_NAME,
+                text: text,
+            };
+            const appended = (Object.prototype.hasOwnProperty.call(DEFAULT_TEMPLATE_PRESET_TEXTS, engineId)
+                ? defaultTemplatePresetDefs(engineId) : []);
+            const presets = [current].concat(appended.map(def => ({ id: def.id, name: def.name, text: def.text })));
+            return { presets: presets, activePromptTemplatePresetId: current.id };
+        };
+        const syncTemplatePresetsWithVersion = (engines, savedVersion) => {
+            if (Number(savedVersion) === TEMPLATE_PRESETS_VERSION) {
+                return { version: TEMPLATE_PRESETS_VERSION, applied: false, changed: false };
+            }
+            let changed = false;
+            if (engines && typeof engines === 'object') {
+                ILLUSTRATION_ENGINE_IDS.forEach(id => {
+                    const engine = engines[id];
+                    if (!engine || typeof engine !== 'object') return;
+                    const existing = normalizeTemplatePresetList(engine.promptTemplatePresets);
+                    if (existing.length > 0) {
+                        // ユーザーが既に持っているプリセットは上書きも削除もしない
+                        const activeId = selectTemplatePresetPure(existing, engine.activePromptTemplatePresetId);
+                        if (JSON.stringify(existing) !== JSON.stringify(engine.promptTemplatePresets)
+                            || activeId !== engine.activePromptTemplatePresetId) {
+                            engine.promptTemplatePresets = existing;
+                            engine.activePromptTemplatePresetId = activeId;
+                            changed = true;
+                        }
+                        return;
+                    }
+                    const currentText = typeof engine.comfyImagePromptTemplate === 'string'
+                        ? engine.comfyImagePromptTemplate : DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE;
+                    const migrated = buildMigratedTemplatePresetsForEngine(id, currentText);
+                    engine.promptTemplatePresets = migrated.presets;
+                    engine.activePromptTemplatePresetId = migrated.activePromptTemplatePresetId;
+                    engine.comfyImagePromptTemplate = currentText;
+                    changed = true;
+                });
+            }
+            return { version: TEMPLATE_PRESETS_VERSION, applied: true, changed: changed };
+        };
+        const resolveIllustrationPromptTemplate = (engine) => {
+            const src = (engine && typeof engine === 'object') ? engine : {};
+            const presets = Array.isArray(src.promptTemplatePresets)
+                ? src.promptTemplatePresets.filter(preset => preset && typeof preset === 'object') : [];
+            if (presets.length > 0) {
+                const active = findTemplatePresetById(presets, src.activePromptTemplatePresetId) || presets[0];
+                const text = active && typeof active.text === 'string' ? active.text : '';
+                if (text) return text;
+            }
+            if (typeof src.comfyImagePromptTemplate === 'string' && src.comfyImagePromptTemplate) {
+                return src.comfyImagePromptTemplate;
+            }
+            return DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE;
+        };
+        const nextTemplatePresetId = (presets) => {
+            const used = new Set((Array.isArray(presets) ? presets : []).map(preset => preset && preset.id));
+            let n = 1;
+            let id = 'tp-custom-1';
+            while (used.has(id)) {
+                n++;
+                id = 'tp-custom-' + n;
+            }
+            return id;
+        };
+        const nextTemplatePresetName = (presets, baseName) => {
+            const root = (typeof baseName === 'string' && baseName.trim()) ? baseName.trim() : '新しいプリセット';
+            const names = new Set((Array.isArray(presets) ? presets : []).map(preset => preset && preset.name));
+            let name = root;
+            let n = 2;
+            while (names.has(name)) {
+                name = root + ' (' + n + ')';
+                n++;
+            }
+            return name;
+        };
+        const addTemplatePresetPure = (presets, activeId, values) => {
+            const list = Array.isArray(presets) ? presets.map(preset => (
+                preset && typeof preset === 'object'
+                    ? { id: preset.id, name: preset.name, text: preset.text } : preset
+            )) : [];
+            const src = (values && typeof values === 'object') ? values : {};
+            const preset = {
+                id: nextTemplatePresetId(list),
+                name: nextTemplatePresetName(list, src.name),
+                text: typeof src.text === 'string' ? src.text : '',
+            };
+            list.push(preset);
+            return { presets: list, activePromptTemplatePresetId: preset.id, preset: preset, added: true };
+        };
+        const deleteTemplatePresetPure = (presets, activeId, targetId) => {
+            const list = Array.isArray(presets) ? presets : [];
+            if (list.length <= 1) {
+                return {
+                    presets: list.slice(),
+                    activePromptTemplatePresetId: activeId || (list[0] ? list[0].id : ''),
+                    deleted: false,
+                };
+            }
+            const id = targetId || activeId;
+            const remaining = list.filter(preset => !preset || preset.id !== id);
+            if (remaining.length === list.length) {
+                return {
+                    presets: list.slice(),
+                    activePromptTemplatePresetId: activeId || (list[0] ? list[0].id : ''),
+                    deleted: false,
+                };
+            }
+            const stillActive = remaining.some(preset => preset && preset.id === activeId);
+            const nextActive = stillActive ? activeId : (remaining[0] ? remaining[0].id : '');
+            return { presets: remaining, activePromptTemplatePresetId: nextActive, deleted: true };
+        };
         // エンジンごとに保持する旧 comfy* キー（共有設定は含めない）
         const ILLUSTRATION_ENGINE_STATE_KEYS = [
             'comfyWorkflows', 'comfyActiveWorkflowId', 'comfyCustomPlaceholders',
@@ -10909,6 +11104,18 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
             const loraMemory = (loraMemoryRaw && typeof loraMemoryRaw === 'object' && !Array.isArray(loraMemoryRaw))
                 ? JSON.parse(JSON.stringify(loraMemoryRaw)) : {};
             const loraRaw = pick('comfyLoras', []);
+            const engineId = (typeof options.engineId === 'string' && options.engineId)
+                ? options.engineId : DEFAULT_ILLUSTRATION_ENGINE;
+            let templatePresets = normalizeTemplatePresetList(pick('promptTemplatePresets', []));
+            let activeTemplatePresetId = '';
+            if (templatePresets.length > 0) {
+                activeTemplatePresetId = selectTemplatePresetPure(
+                    templatePresets, pick('activePromptTemplatePresetId', ''));
+            } else if (options.seedTemplatePresets === true) {
+                const freshTemplates = buildFreshTemplatePresetsForEngine(engineId);
+                templatePresets = freshTemplates.presets;
+                activeTemplatePresetId = freshTemplates.activePromptTemplatePresetId;
+            }
             return {
                 comfyWorkflows: workflows.list,
                 comfyActiveWorkflowId: workflows.activeId,
@@ -10918,6 +11125,8 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 comfyUseCharacterPrefix: pick('comfyUseCharacterPrefix', true) !== false,
                 comfyNegativePrompt: stringValue('comfyNegativePrompt', DEFAULT_ILLUSTRATION_NEGATIVE_PROMPT),
                 comfyImagePromptTemplate: stringValue('comfyImagePromptTemplate', DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE),
+                promptTemplatePresets: templatePresets,
+                activePromptTemplatePresetId: activeTemplatePresetId,
                 comfyScenePromptTemplate: stringValue('comfyScenePromptTemplate', defaultSceneTemplateForEngine(options.engineId)),
                 comfyModel: stringValue('comfyModel', ''),
                 comfyVae: stringValue('comfyVae', ''),
@@ -10954,6 +11163,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                 const engine = createIllustrationEngineState({
                     engineId: id,
                     defaultWorkflows: id === DEFAULT_ILLUSTRATION_ENGINE,
+                    seedTemplatePresets: true,
                 });
                 addBundledPresetsToEngine(engine, id);
                 // 初期ワークフローが同梱プリセットでないエンジン（anima は Turbo 既定）では、
@@ -10992,6 +11202,7 @@ The person in the midground is [名前] from [作品]. They have [髪], [目], a
                     engines[id] = createIllustrationEngineState({
                         engineId: id,
                         defaultWorkflows: id === DEFAULT_ILLUSTRATION_ENGINE,
+                        seedTemplatePresets: true,
                     });
                 }
             });
@@ -11502,6 +11713,10 @@ elevationHoverOption: document.getElementById('elevation-hover-option'),
             comfyUseCharacterPrefixToggle: document.getElementById('comfy-use-character-prefix-toggle'),
             comfyNegativePromptTextarea: document.getElementById('comfy-negative-prompt'),
             comfyImagePromptTemplateTextarea: document.getElementById('comfy-image-prompt-template'),
+            templatePresetSelect: document.getElementById('template-preset-select'),
+            templatePresetNameInput: document.getElementById('template-preset-name'),
+            templatePresetAddBtn: document.getElementById('template-preset-add-btn'),
+            templatePresetDeleteBtn: document.getElementById('template-preset-delete-btn'),
             comfyScenePromptTemplateTextarea: document.getElementById('comfy-scene-prompt-template'),
             comfySceneTemplateResetBtn: document.getElementById('comfy-scene-template-reset-btn'),
             comfyTemplateResetBtn: document.getElementById('comfy-template-reset-btn'),
@@ -11793,6 +12008,8 @@ geminiIncludeThoughts: false,
                 bundledPresetsVersion: BUNDLED_PRESETS_VERSION,
                 // A4: シーンプロンプト既定テンプレートを反映済みのバージョン
                 scenePromptTemplatesVersion: SCENE_PROMPT_TEMPLATES_VERSION,
+                // A5c: 挿絵生成用プロンプトのテンプレートプリセットを反映済みのバージョン
+                templatePresetsVersion: TEMPLATE_PRESETS_VERSION,
                 // A4: セッション別の挿絵台帳 { [sessionId]: { place, background, time, characters: { char, user } } }
                 illustrationLedger: {},
                 // 参照画像（data URL、全エンジン共通）。ref1 = AIキャラクター、ref2 = ユーザー側
@@ -12654,6 +12871,15 @@ const dbUtils = {
                                 hasEngineMap ? loadedSettings.illustrationEngines : null
                             );
                             state.settings[SCENE_PROMPT_TEMPLATES_SETTING_KEY] = sceneTemplateSync.version;
+                            // A5c: 挿絵生成用プロンプトのテンプレートプリセットは一度だけ種を入れる。
+                            // 既存のプリセットは上書きも削除もしない（無いエンジンだけ現在値から移行する）
+                            const savedTemplatePresetsVersion = Object.prototype.hasOwnProperty.call(loadedSettings, TEMPLATE_PRESETS_SETTING_KEY)
+                                ? Number(loadedSettings[TEMPLATE_PRESETS_SETTING_KEY]) : 0;
+                            const templatePresetSync = syncTemplatePresetsWithVersion(
+                                state.settings.illustrationEngines,
+                                savedTemplatePresetsVersion
+                            );
+                            state.settings[TEMPLATE_PRESETS_SETTING_KEY] = templatePresetSync.version;
                             const syncWrites = [];
                             if (bundledSync.applied) {
                                 syncWrites.push(this.saveSetting(BUNDLED_PRESETS_SETTING_KEY, bundledSync.version));
@@ -12661,7 +12887,10 @@ const dbUtils = {
                             if (sceneTemplateSync.applied) {
                                 syncWrites.push(this.saveSetting(SCENE_PROMPT_TEMPLATES_SETTING_KEY, sceneTemplateSync.version));
                             }
-                            if (bundledSync.changed || sceneTemplateSync.changed) {
+                            if (templatePresetSync.applied) {
+                                syncWrites.push(this.saveSetting(TEMPLATE_PRESETS_SETTING_KEY, templatePresetSync.version));
+                            }
+                            if (bundledSync.changed || sceneTemplateSync.changed || templatePresetSync.changed) {
                                 syncWrites.push(this.saveSetting('illustrationEngines', state.settings.illustrationEngines));
                             }
                             const activePromptPresetChanged = !!(existingPromptPresets
@@ -13026,6 +13255,11 @@ const dbUtils = {
             },
             resolveNegativePrompt(engineSettings) {
                 return this.combinePrefixes(this.promptCompositionValues(engineSettings).negative, '');
+            },
+            // A5c: 生成経路は使用中エンジンのアクティブなテンプレートプリセット本文を参照する。
+            // プリセット未導入の旧状態（単体テストの直書き等）では従来の comfyImagePromptTemplate へ戻る。
+            resolvePromptTemplate(engineSettings) {
+                return resolveIllustrationPromptTemplate(engineSettings);
             },
 
             // ── 挿絵台帳（A4、セッション別）────────────────────────
@@ -19392,6 +19626,152 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                 this.renderPromptPresetUI();
                 this.persistPromptPresets();
             },
+            // ── 挿絵生成用プロンプトのテンプレートプリセット（A5c、エンジン別）──
+            currentTemplateEngine() {
+                if (!state.settings.illustrationEngines || typeof state.settings.illustrationEngines !== 'object') {
+                    state.settings.illustrationEngines = buildDefaultIllustrationEngines();
+                }
+                const engines = state.settings.illustrationEngines;
+                const tabId = this.currentIllustrationSettingsTab();
+                if (engines[tabId]) return engines[tabId];
+                return engines[DEFAULT_ILLUSTRATION_ENGINE] || null;
+            },
+            ensureTemplatePresetsForEngine(engine, engineId) {
+                if (!engine || typeof engine !== 'object') return [];
+                if (!Array.isArray(engine.promptTemplatePresets) || engine.promptTemplatePresets.length === 0) {
+                    const currentText = typeof engine.comfyImagePromptTemplate === 'string'
+                        ? engine.comfyImagePromptTemplate : DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE;
+                    const migrated = buildMigratedTemplatePresetsForEngine(
+                        engineId || DEFAULT_ILLUSTRATION_ENGINE, currentText);
+                    engine.promptTemplatePresets = migrated.presets;
+                    engine.activePromptTemplatePresetId = migrated.activePromptTemplatePresetId;
+                    engine.comfyImagePromptTemplate = currentText;
+                } else if (!findTemplatePresetById(engine.promptTemplatePresets, engine.activePromptTemplatePresetId)) {
+                    engine.activePromptTemplatePresetId =
+                        selectTemplatePresetPure(engine.promptTemplatePresets, engine.activePromptTemplatePresetId);
+                }
+                return engine.promptTemplatePresets;
+            },
+            renderTemplatePresetUI(engine, engineId) {
+                if (!engine) return null;
+                const presets = this.ensureTemplatePresetsForEngine(engine, engineId);
+                const active = findTemplatePresetById(presets, engine.activePromptTemplatePresetId) || presets[0] || null;
+                if (elements.templatePresetSelect) {
+                    elements.templatePresetSelect.innerHTML = '';
+                    presets.forEach(preset => {
+                        if (!preset) return;
+                        const option = document.createElement('option');
+                        option.value = preset.id;
+                        option.textContent = preset.name || '（無名）';
+                        elements.templatePresetSelect.appendChild(option);
+                    });
+                    if (active) elements.templatePresetSelect.value = active.id;
+                }
+                if (elements.templatePresetNameInput) {
+                    elements.templatePresetNameInput.value = active ? (active.name || '') : '';
+                }
+                if (elements.templatePresetDeleteBtn) {
+                    elements.templatePresetDeleteBtn.disabled = presets.length <= 1;
+                }
+                return active;
+            },
+            async persistTemplatePresetsForEngine() {
+                if (!state.settings.illustrationEngines) return;
+                try {
+                    await dbUtils.saveSetting('illustrationEngines', state.settings.illustrationEngines);
+                    await dbUtils.saveSetting(TEMPLATE_PRESETS_SETTING_KEY, TEMPLATE_PRESETS_VERSION);
+                } catch (error) {
+                    // 設定の保存でも保存されるため、ここでの失敗は致命的にしない
+                }
+            },
+            selectTemplatePreset(id) {
+                const engineId = this.currentIllustrationSettingsTab();
+                const engine = this.currentTemplateEngine();
+                if (!engine) return;
+                const collected = this.collectIllustrationEngineInputs(engine);
+                const presets = collected.promptTemplatePresets;
+                collected.activePromptTemplatePresetId = selectTemplatePresetPure(presets, id);
+                const active = findTemplatePresetById(presets, collected.activePromptTemplatePresetId);
+                collected.comfyImagePromptTemplate = active && typeof active.text === 'string' ? active.text : '';
+                state.settings.illustrationEngines[engineId] = collected;
+                this.renderTemplatePresetUI(collected, engineId);
+                if (elements.comfyImagePromptTemplateTextarea) {
+                    elements.comfyImagePromptTemplateTextarea.value = collected.comfyImagePromptTemplate;
+                }
+                this.persistTemplatePresetsForEngine();
+            },
+            addTemplatePresetFromEditor() {
+                const engineId = this.currentIllustrationSettingsTab();
+                const engine = this.currentTemplateEngine();
+                if (!engine) return;
+                const collected = this.collectIllustrationEngineInputs(engine);
+                const presets = collected.promptTemplatePresets;
+                const active = findTemplatePresetById(presets, collected.activePromptTemplatePresetId) || presets[0];
+                const typedName = elements.templatePresetNameInput ? elements.templatePresetNameInput.value.trim() : '';
+                const result = addTemplatePresetPure(presets, collected.activePromptTemplatePresetId, {
+                    name: typedName || (active && active.name) || '',
+                    text: active && typeof active.text === 'string' ? active.text : '',
+                });
+                collected.promptTemplatePresets = result.presets;
+                collected.activePromptTemplatePresetId = result.activePromptTemplatePresetId;
+                collected.comfyImagePromptTemplate = result.preset && typeof result.preset.text === 'string'
+                    ? result.preset.text : '';
+                state.settings.illustrationEngines[engineId] = collected;
+                this.renderTemplatePresetUI(collected, engineId);
+                if (elements.comfyImagePromptTemplateTextarea) {
+                    elements.comfyImagePromptTemplateTextarea.value = collected.comfyImagePromptTemplate;
+                }
+                this.persistTemplatePresetsForEngine();
+            },
+            deleteActiveTemplatePreset() {
+                const engineId = this.currentIllustrationSettingsTab();
+                const engine = this.currentTemplateEngine();
+                if (!engine) return;
+                const collected = this.collectIllustrationEngineInputs(engine);
+                const result = deleteTemplatePresetPure(
+                    collected.promptTemplatePresets,
+                    collected.activePromptTemplatePresetId,
+                    collected.activePromptTemplatePresetId
+                );
+                if (!result.deleted) {
+                    this.renderTemplatePresetUI(collected, engineId);
+                    return;
+                }
+                collected.promptTemplatePresets = result.presets;
+                collected.activePromptTemplatePresetId = result.activePromptTemplatePresetId;
+                const active = findTemplatePresetById(result.presets, result.activePromptTemplatePresetId);
+                collected.comfyImagePromptTemplate = active && typeof active.text === 'string' ? active.text : '';
+                state.settings.illustrationEngines[engineId] = collected;
+                this.renderTemplatePresetUI(collected, engineId);
+                if (elements.comfyImagePromptTemplateTextarea) {
+                    elements.comfyImagePromptTemplateTextarea.value = collected.comfyImagePromptTemplate;
+                }
+                this.persistTemplatePresetsForEngine();
+            },
+            syncTemplatePresetEditorInputs() {
+                const engineId = this.currentIllustrationSettingsTab();
+                const engines = state.settings.illustrationEngines;
+                const engine = engines && typeof engines === 'object' ? engines[engineId] : null;
+                if (!engine) return;
+                const presets = this.ensureTemplatePresetsForEngine(engine, engineId);
+                const active = findTemplatePresetById(presets, engine.activePromptTemplatePresetId) || presets[0];
+                if (!active) return;
+                if (elements.templatePresetNameInput) {
+                    const name = elements.templatePresetNameInput.value.trim();
+                    if (name) {
+                        active.name = name;
+                        if (elements.templatePresetSelect) {
+                            const option = Array.from(elements.templatePresetSelect.options)
+                                .find(opt => opt.value === active.id);
+                            if (option) option.textContent = name;
+                        }
+                    }
+                }
+                if (elements.comfyImagePromptTemplateTextarea) {
+                    active.text = elements.comfyImagePromptTemplateTextarea.value;
+                    engine.comfyImagePromptTemplate = active.text;
+                }
+            },
             // 挿絵設定タブ（編集中のエンジン）。使用中エンジンとは別に保持する
             currentIllustrationSettingsTab() {
                 if (!state.settings.illustrationEngines || typeof state.settings.illustrationEngines !== 'object') {
@@ -19423,7 +19803,33 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
                 if (editingWorkflow && elements.comfyWorkflowTextarea) {
                     editingWorkflow.json = elements.comfyWorkflowTextarea.value.trim();
                 }
-                if (elements.comfyImagePromptTemplateTextarea) next.comfyImagePromptTemplate = elements.comfyImagePromptTemplateTextarea.value;
+                // A5c: 挿絵生成用プロンプトはアクティブなテンプレートプリセットを編集する。
+                // テキストエリア・名前欄の値をアクティブへ書き戻し、comfyImagePromptTemplate にも同期する
+                const templateEngineId = this.currentIllustrationSettingsTab();
+                let templatePresets = normalizeTemplatePresetList(base.promptTemplatePresets);
+                if (templatePresets.length === 0) {
+                    const legacyText = typeof base.comfyImagePromptTemplate === 'string'
+                        ? base.comfyImagePromptTemplate : DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE;
+                    const migrated = buildMigratedTemplatePresetsForEngine(templateEngineId, legacyText);
+                    templatePresets = migrated.presets;
+                    if (!base.activePromptTemplatePresetId) base.activePromptTemplatePresetId = migrated.activePromptTemplatePresetId;
+                }
+                let activeTemplatePreset = findTemplatePresetById(templatePresets, base.activePromptTemplatePresetId)
+                    || templatePresets[0] || null;
+                if (activeTemplatePreset && elements.comfyImagePromptTemplateTextarea) {
+                    activeTemplatePreset.text = elements.comfyImagePromptTemplateTextarea.value;
+                }
+                if (activeTemplatePreset && elements.templatePresetNameInput) {
+                    const typedTemplateName = elements.templatePresetNameInput.value.trim();
+                    if (typedTemplateName) activeTemplatePreset.name = typedTemplateName;
+                }
+                next.promptTemplatePresets = templatePresets;
+                next.activePromptTemplatePresetId = activeTemplatePreset ? activeTemplatePreset.id : '';
+                if (activeTemplatePreset) {
+                    next.comfyImagePromptTemplate = typeof activeTemplatePreset.text === 'string' ? activeTemplatePreset.text : '';
+                } else if (elements.comfyImagePromptTemplateTextarea) {
+                    next.comfyImagePromptTemplate = elements.comfyImagePromptTemplateTextarea.value;
+                }
                 if (elements.comfyScenePromptTemplateTextarea) next.comfyScenePromptTemplate = elements.comfyScenePromptTemplateTextarea.value;
                 if (elements.comfyModelSelect) next.comfyModel = elements.comfyModelSelect.value;
                 if (elements.comfyVaeSelect) next.comfyVae = elements.comfyVaeSelect.value;
@@ -19458,7 +19864,16 @@ elements.footerTapScrollToBottomToggle.checked = state.settings.footerTapScrollT
             },
             populateIllustrationEngineInputs(engine) {
                 if (!engine) return;
-                elements.comfyImagePromptTemplateTextarea.value = engine.comfyImagePromptTemplate || DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE;
+                const templateEngineId = this.currentIllustrationSettingsTab();
+                const templatePresets = this.ensureTemplatePresetsForEngine(engine, templateEngineId);
+                const activeTemplatePreset = findTemplatePresetById(templatePresets, engine.activePromptTemplatePresetId)
+                    || templatePresets[0] || null;
+                if (elements.comfyImagePromptTemplateTextarea) {
+                    elements.comfyImagePromptTemplateTextarea.value = activeTemplatePreset
+                        ? (typeof activeTemplatePreset.text === 'string' ? activeTemplatePreset.text : '')
+                        : (engine.comfyImagePromptTemplate || DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE);
+                }
+                this.renderTemplatePresetUI(engine, templateEngineId);
                 if (elements.comfyScenePromptTemplateTextarea) {
                     elements.comfyScenePromptTemplateTextarea.value = typeof engine.comfyScenePromptTemplate === 'string'
                         ? engine.comfyScenePromptTemplate
@@ -21364,6 +21779,30 @@ _setupParamSlider(paramId, defaultValue, storageKey) {
                         uiUtils.deleteActivePromptPreset();
                     });
                 }
+                // A5c: 挿絵生成用プロンプトのテンプレートプリセット（エンジン別）の操作
+                if (elements.templatePresetSelect) {
+                    elements.templatePresetSelect.addEventListener('change', () => {
+                        uiUtils.selectTemplatePreset(elements.templatePresetSelect.value);
+                    });
+                }
+                if (elements.templatePresetAddBtn) {
+                    elements.templatePresetAddBtn.addEventListener('click', () => {
+                        uiUtils.addTemplatePresetFromEditor();
+                    });
+                }
+                if (elements.templatePresetDeleteBtn) {
+                    elements.templatePresetDeleteBtn.addEventListener('click', () => {
+                        uiUtils.deleteActiveTemplatePreset();
+                    });
+                }
+                const syncTemplatePresetInputs = () => {
+                    uiUtils.syncTemplatePresetEditorInputs();
+                };
+                [elements.templatePresetNameInput, elements.comfyImagePromptTemplateTextarea].forEach(input => {
+                    if (!input) return;
+                    input.addEventListener('input', syncTemplatePresetInputs);
+                    input.addEventListener('change', syncTemplatePresetInputs);
+                });
                 const syncActivePromptPresetInputs = () => {
                     uiUtils.collectPromptPresetEditorIntoActive();
                 };
@@ -21582,6 +22021,7 @@ _setupParamSlider(paramId, defaultValue, storageKey) {
                 if (elements.comfyTemplateResetBtn) {
                     elements.comfyTemplateResetBtn.addEventListener('click', () => {
                         elements.comfyImagePromptTemplateTextarea.value = DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE;
+                        uiUtils.syncTemplatePresetEditorInputs();
                     });
                 }
                 if (elements.comfySceneTemplateResetBtn) {
@@ -23829,7 +24269,7 @@ helpIcons.forEach(icon => {
             // 直近のシーンだけをカンマ区切りキーワードにする quiet 生成（SillyTavern の Last message 相当）
             async buildIllustrationPrompt(messageIndex) {
                 const engineSettings = illustrationUtils.settings();
-                const template = (engineSettings.comfyImagePromptTemplate || DEFAULT_ILLUSTRATION_PROMPT_TEMPLATE).trim();
+                const template = illustrationUtils.resolvePromptTemplate(engineSettings).trim();
                 if (!template) throw new Error('挿絵生成用プロンプトが空です。設定の「挿絵生成用プロンプト」に指示文を記入してください。');
 
                 const targetIndex = this.getIllustrationTargetIndex(messageIndex);
@@ -26409,6 +26849,7 @@ newSettings.footerTapScrollToBottom = elements.footerTapScrollToBottomToggle.che
                 newSettings.promptPresets = state.settings.promptPresets;
                 newSettings.activePromptPresetId = state.settings.activePromptPresetId;
                 newSettings.promptPresetsVersion = PROMPT_PRESETS_VERSION;
+                newSettings.templatePresetsVersion = TEMPLATE_PRESETS_VERSION;
                 // 上限文字数: 空欄は既定値、0 は全件
                 newSettings.illustrationHistoryCharCap = Math.round(
                     getComfyNumber(elements.comfyHistoryCharCapInput, DEFAULT_ILLUSTRATION_HISTORY_CHAR_CAP, 0, Number.MAX_SAFE_INTEGER)
